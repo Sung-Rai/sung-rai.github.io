@@ -1,4 +1,5 @@
 import { ROLE_KEYS, generateOptimalTeams } from './teamAlgorithm.js';
+import { ROSTER_LIMIT, setupPlayerPicker } from "./playerPicker.js";
 import {
   saveCompletedGame,
   fetchPlayers,
@@ -174,12 +175,10 @@ const toggleBtn = document.getElementById("toggle-saved-btn");
 const savedList = document.getElementById("saved-players-list");
 
 toggleBtn.addEventListener("click", () => {
-  savedList.classList.toggle("expanded");
-  if (savedList.classList.contains("expanded")) {
-    toggleBtn.textContent = "Saved Players ▲";
-  } else {
-    toggleBtn.textContent = "Saved Players ▼";
-  }
+  const expanded = savedList.classList.toggle("expanded");
+  savedList.inert = !expanded;
+  toggleBtn.setAttribute("aria-expanded", String(expanded));
+  toggleBtn.textContent = expanded ? "Saved Players ▲" : "Saved Players ▼";
 });
 
 document.getElementById("savePlayerBtn").addEventListener("click", () => {
@@ -212,6 +211,11 @@ document.getElementById("savePlayerBtn").addEventListener("click", () => {
 });
 
 let databasePlayers = [];
+const playerPicker = setupPlayerPicker(document.getElementById("player-picker"), {
+  addPlayer: addDatabasePlayerToNumberline,
+  removePlayer: removeParticipant,
+  clearRoster: clearNumberline
+});
 
 function normalizePlayerName(value) {
   return String(value ?? "")
@@ -280,7 +284,7 @@ function makeTempParticipantId() {
 }
 
 function addDatabasePlayerToNumberline(dbPlayer) {
-  if (participants.length >= 10) {
+  if (participants.length >= ROSTER_LIMIT) {
     alert("You can only select 10 players.");
     return;
   }
@@ -289,6 +293,7 @@ function addDatabasePlayerToNumberline(dbPlayer) {
   const normalizedName = normalizePlayerName(name);
 
   const alreadySelected = participants.some(player => {
+    if (player.dbPlayerId != null) return String(player.dbPlayerId) === String(dbPlayer.id);
     return normalizePlayerName(player.name) === normalizedName;
   });
 
@@ -309,71 +314,20 @@ function addDatabasePlayerToNumberline(dbPlayer) {
   });
 
   refreshSlider();
-  renderDatabasePlayers();
 }
 
-function renderDatabasePlayers() {
-  const container = document.getElementById("database-players-list");
-  const searchInput = document.getElementById("database-player-search");
-
-  if (!container) return;
-
-  const query = normalizePlayerName(searchInput?.value ?? "");
-
-  const filteredPlayers = databasePlayers.filter(player => {
-    return normalizePlayerName(player.display_name).includes(query);
-  });
-
-  container.innerHTML = "";
-
-  for (const player of filteredPlayers) {
-    const alreadySelected = participants.some(selected => {
-      return normalizePlayerName(selected.name) === normalizePlayerName(player.display_name);
-    });
-
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "database-player-chip selector";
-    const rating = Number.isFinite(Number(player.default_rating))
-      ? Number(player.default_rating)
-      : 50;
-    button.textContent = alreadySelected
-      ? `${player.display_name} (${rating}) ✓`
-      : `${player.display_name} (${rating})`;
-    button.disabled = alreadySelected;
-
-    button.addEventListener("click", () => {
-      addDatabasePlayerToNumberline(player);
-    });
-
-    container.appendChild(button);
-  }
-
-  if (!filteredPlayers.length) {
-    container.innerHTML = `<p class="muted">No matching players.</p>`;
-  }
-}
-
-function clearDatabasePlayers() {
-  databasePlayers = [];
-
-  const container = document.getElementById("database-players-list");
-  if (container) {
-    container.innerHTML = "";
-  }
-
-  const searchInput = document.getElementById("database-player-search");
-  if (searchInput) {
-    searchInput.value = "";
-  }
+function updatePlayerPicker() {
+  playerPicker.update(databasePlayers, participants, adminMode);
 }
 
 async function loadDatabasePlayers() {
   if (!adminMode) return;
 
   try {
-    databasePlayers = await fetchPlayers();
-    renderDatabasePlayers();
+    const players = await fetchPlayers();
+    if (!adminMode) return;
+    databasePlayers = players;
+    updatePlayerPicker();
     renderManualGameForm();
   } catch (error) {
     console.warn("Could not load database players:", error.message);
@@ -381,7 +335,8 @@ async function loadDatabasePlayers() {
 }
 
 function clearAdminGeneratedUi() {
-  clearDatabasePlayers();
+  databasePlayers = [];
+  playerPicker.reset();
 
   // Remove post-game submit panels generated while admin was logged in.
   document.querySelectorAll(".post-game-panel").forEach(panel => {
@@ -411,10 +366,6 @@ function clearAdminGeneratedUi() {
   }
 }
 
-document.getElementById("database-player-search")?.addEventListener("input", () => {
-  renderDatabasePlayers();
-});
-
 document.getElementById("addPlayerBtn").addEventListener("click", () => {
 
   if (participants.length >= 10) {
@@ -440,7 +391,6 @@ document.getElementById("addPlayerBtn").addEventListener("click", () => {
   // Add to participants (numberline)
   participants.push(newPlayer);
   refreshSlider();
-  renderDatabasePlayers();  
 
   // Do NOT clear inputs
 });
@@ -451,6 +401,7 @@ function refreshSlider() {
   list.innerHTML = "";
 
   participants.forEach(createParticipant);
+  updatePlayerPicker();
 }
 
 document.addEventListener("click", e => {
@@ -494,7 +445,6 @@ document.addEventListener("click", e => {
 
   refreshSlider();
   renderSavedPlayers();
-  renderDatabasePlayers();
   });
 
 // ----------------- Participant numberline -----------------
@@ -518,13 +468,16 @@ function enableDrag(dot, participant) {
     }
 
     function up(e) {
-      dot.releasePointerCapture(e.pointerId);
+      if (dot.hasPointerCapture(e.pointerId)) dot.releasePointerCapture(e.pointerId);
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", up);
+      updatePlayerPicker();
     }
 
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
+    document.addEventListener("pointercancel", up);
   });
 }
 
@@ -581,6 +534,7 @@ function createParticipant(p) {
   nameInput.addEventListener("input", (e) => {
     p.name = e.target.value;
     dot.dataset.name = p.name;
+    updatePlayerPicker();
   });
 
   // Color picker
@@ -608,19 +562,8 @@ function createParticipant(p) {
   removeBtn.textContent = "✕";
   removeBtn.className = "remove-player-btn";
 
-  removeBtn.addEventListener("click", () => {
-  const index = participants.findIndex(ap => ap.id === p.id);
-
-  if (index !== -1) {
-    participants.splice(index, 1);
-  }
-
-  refreshSlider();
-  renderSavedPlayers();
-  renderDatabasePlayers();
-  });
-
-row.appendChild(removeBtn);
+  removeBtn.addEventListener("click", () => removeParticipant(p));
+  row.appendChild(removeBtn);
 
   // Position dot and enable dragging
   positionDot(dot, p.value);
@@ -872,7 +815,7 @@ function createPostGameForm(players, solution, teamAName, teamBName) {
             }
           }
 
-          renderDatabasePlayers();
+          updatePlayerPicker();
         }
       } catch (ratingError) {
         console.warn("Game saved, but rating update failed:", ratingError.message);
@@ -1445,17 +1388,22 @@ function ensureDefaultPreset() {
   renderSavedPresets();
 }
 
-// Clear numberline
-document.getElementById("clearNumberlineBtn").addEventListener("click", () => {
-    if (participants.length === 0) return; // nothing to clear
+function removeParticipant(participant) {
+  const index = participants.indexOf(participant);
+  if (index === -1) return;
 
-    if (!confirm("Are you sure you want to clear the numberline?")) return;
+  participants.splice(index, 1);
+  refreshSlider();
+  renderSavedPlayers();
+}
 
-    participants.length = 0;
-    refreshSlider();
-    renderSavedPlayers();
-    renderDatabasePlayers();
-});
+function clearNumberline() {
+  if (!participants.length || !confirm("Are you sure you want to clear the numberline?")) return;
+
+  participants.length = 0;
+  refreshSlider();
+  renderSavedPlayers();
+}
 
 // Save Current Numberline as Preset
 document.getElementById("savePresetBtn").addEventListener("click", () => {
@@ -1499,7 +1447,6 @@ document.addEventListener("click", (e) => {
     preset.players.forEach(p => participants.push({ ...p }));
     refreshSlider();
     renderSavedPlayers();
-    renderDatabasePlayers();
     return;
   }
 
