@@ -31,16 +31,6 @@
   font-size: 0.875rem;
 }
 
-.site-credit {
-  padding: 0.7rem clamp(0.75rem, 3vw, 2rem);
-  color: var(--dark-color-2);
-  font-size: 0.75rem;
-}
-
-.site-credit a {
-  color: inherit;
-}
-
 :root[data-theme="dark"] {
   color-scheme: dark;
   --chrome-bg: #171d27;

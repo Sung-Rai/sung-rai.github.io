@@ -235,9 +235,13 @@
     margin-bottom: 5rem;
 }
 
+:root:has(#generator-tab.active > #results.hidden) {
+    background-color: var(--dark-color-1-soft);
+}
+
 .form-actions-bg {
     background-color: var(--dark-color-1-soft);
-    padding: 3rem 0;
+    padding: var(--space-3xl) 0 var(--space-md);
 }
 
 .form-actions {
@@ -245,6 +249,20 @@
     align-items: center;
     justify-content: center;
     gap: 1rem;
+}
+
+.generator-credit {
+    margin: var(--space-lg) clamp(0.75rem, 3vw, 2rem) 0;
+    color: var(--table-header-text);
+    color: color-mix(in srgb, var(--table-header-text) 78%, var(--dark-color-1-soft));
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.generator-credit a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
 }
 
 .selector {
