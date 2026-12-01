@@ -1,10 +1,8 @@
 import { ROLE_KEYS, generateOptimalTeams } from './teamAlgorithm.js';
 import { ROSTER_LIMIT, setupPlayerPicker } from "./playerPicker.js";
-import {
-  saveCompletedGame,
-  fetchPlayers,
-  updatePlayerDefaultRatings
-} from "./statsApi.js";
+import { fetchPlayerActivity } from "./playerProfilesApi.js";
+import { setupPlayersTab } from "./playersTab.js";
+import { saveCompletedGame, fetchPlayers } from "./statsApi.js";
 import { setupStatsTab, refreshStats } from "./statsTab.js";
 import { setupGameImport } from "./importGames.js";
 import { supabase } from "./supabaseClient.js";
@@ -211,10 +209,14 @@ document.getElementById("savePlayerBtn").addEventListener("click", () => {
 });
 
 let databasePlayers = [];
+let playerActivity = null;
+let playerLoadState = "loading";
+let playerLoadRequest = 0;
 const playerPicker = setupPlayerPicker(document.getElementById("player-picker"), {
   addPlayer: addDatabasePlayerToNumberline,
   removePlayer: removeParticipant,
-  clearRoster: clearNumberline
+  clearRoster: clearNumberline,
+  retry: loadDatabasePlayers
 });
 
 function normalizePlayerName(value) {
@@ -317,26 +319,35 @@ function addDatabasePlayerToNumberline(dbPlayer) {
 }
 
 function updatePlayerPicker() {
-  playerPicker.update(databasePlayers, participants, adminMode);
+  playerPicker.update(databasePlayers, participants, adminMode, playerActivity, playerLoadState);
 }
 
 async function loadDatabasePlayers() {
   if (!adminMode) return;
 
-  try {
-    const players = await fetchPlayers();
-    if (!adminMode) return;
-    databasePlayers = players;
-    updatePlayerPicker();
+  const request = ++playerLoadRequest;
+  playerLoadState = "loading";
+  updatePlayerPicker();
+  const [registry, activity] = await Promise.allSettled([fetchPlayers(), fetchPlayerActivity()]);
+  if (!adminMode || request !== playerLoadRequest) return;
+
+  if (registry.status === "fulfilled") {
+    databasePlayers = registry.value;
     renderManualGameForm();
-  } catch (error) {
-    console.warn("Could not load database players:", error.message);
   }
+  playerActivity = activity.status === "fulfilled" ? activity.value : null;
+  playerLoadState = registry.status === "rejected" ? "playersError" :
+    activity.status === "rejected" ? "activityError" : "ready";
+  updatePlayerPicker();
 }
 
 function clearAdminGeneratedUi() {
+  playerLoadRequest += 1;
+  playerLoadState = "loading";
+  playerActivity = null;
   databasePlayers = [];
   playerPicker.reset();
+  playersTab.reset();
 
   // Remove post-game submit panels generated while admin was logged in.
   document.querySelectorAll(".post-game-panel").forEach(panel => {
@@ -758,25 +769,17 @@ function createPostGameForm(players, solution, teamAName, teamBName) {
         input.value = canonical;
       }
 
-      const submittedPlayers = [...panel.querySelectorAll(".post-game-row")].map(row => {
-        const participant = participants.find(p => {
-          return String(p.id) === String(row.dataset.playerId);
-        });
-
-        return {
-          id: row.dataset.playerId,
-          dbPlayerId: row.dataset.dbPlayerId || null,
-          stableKey: row.dataset.stableKey || null,
-          defaultRating: participant?.value ?? Number(row.dataset.defaultRating ?? 50),
-          name: row.dataset.playerName,
-          team: row.dataset.team,
-          role: row.dataset.role,
-          champion: row.querySelector("[data-field='champion']").value,
-          kills: row.querySelector("[data-field='kills']").value,
-          deaths: row.querySelector("[data-field='deaths']").value,
-          assists: row.querySelector("[data-field='assists']").value
-        };
-      });
+      const submittedPlayers = [...panel.querySelectorAll(".post-game-row")].map(row => ({
+        dbPlayerId: row.dataset.dbPlayerId || null,
+        stableKey: row.dataset.stableKey || null,
+        name: row.dataset.playerName,
+        team: row.dataset.team,
+        role: row.dataset.role,
+        champion: row.querySelector("[data-field='champion']").value,
+        kills: row.querySelector("[data-field='kills']").value,
+        deaths: row.querySelector("[data-field='deaths']").value,
+        assists: row.querySelector("[data-field='assists']").value
+      }));
 
       const bans = [
         ...parseBanInputs(panel.querySelector("#team-a-bans"), "A", championIndex),
@@ -793,37 +796,6 @@ function createPostGameForm(players, solution, teamAName, teamBName) {
         players: submittedPlayers,
         bans
       });
-
-      try {
-        const ratingUpdates = submittedPlayers
-          .filter(player => player.dbPlayerId)
-          .map(player => ({
-            playerId: player.dbPlayerId,
-            rating: player.defaultRating
-          }));
-
-        if (ratingUpdates.length > 0) {
-          const updatedRatings = await updatePlayerDefaultRatings(ratingUpdates);
-
-          for (const update of updatedRatings) {
-            const dbPlayer = databasePlayers.find(player => {
-              return String(player.id) === String(update.playerId);
-            });
-
-            if (dbPlayer) {
-              dbPlayer.default_rating = update.rating;
-            }
-          }
-
-          updatePlayerPicker();
-        }
-      } catch (ratingError) {
-        console.warn("Game saved, but rating update failed:", ratingError.message);
-        status.textContent = "Game submitted, but rating update failed.";
-        button.textContent = "Submitted";
-        await refreshStats();
-        return;
-      }
 
       status.textContent = "Game submitted.";
       button.textContent = "Submitted";
@@ -843,13 +815,11 @@ function createPostGamePlayerRow(players, solutionEntry) {
 
   const row = document.createElement("div");
   row.className = "post-game-row";
-  row.dataset.playerId = player.id;
   row.dataset.playerName = player.name;
   row.dataset.team = solutionEntry.team;
   row.dataset.role = solutionEntry.role;
   row.dataset.dbPlayerId = player.dbPlayerId ?? "";
   row.dataset.stableKey = player.stableKey ?? "";
-  row.dataset.defaultRating = String(player.value ?? 50);
   row.innerHTML = `
     <strong>${solutionEntry.role}</strong>
     <span>${player.name}</span>
@@ -1473,6 +1443,21 @@ document.querySelector("[data-tab='manual-game']")?.addEventListener("click", ()
 
 setupStatsTab({
   canUseAdminFeatures: () => adminMode
+});
+
+const playersTab = setupPlayersTab({
+  isAdmin: () => adminMode,
+  onSaved(profile) {
+    playerLoadRequest += 1;
+    if (playerLoadState === "loading") {
+      loadDatabasePlayers();
+      return;
+    }
+    playerActivity?.set(profile.id, profile.active);
+    const player = databasePlayers.find(row => row.id === profile.id);
+    if (player) player.default_rating = profile.rating;
+    updatePlayerPicker();
+  }
 });
 
 setupGameImport({

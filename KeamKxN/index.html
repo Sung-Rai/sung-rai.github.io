@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/playerPicker.css">
+    <link rel="stylesheet" href="css/players.css">
     <script type="module" src="js/script.js"></script>
 
 </head>
@@ -39,6 +40,7 @@
     </section>
     <nav class="app-tabs">
         <button type="button" class="tab-button active" data-tab="generator">Generator</button>
+        <button type="button" class="tab-button" data-tab="players" data-admin-only hidden>Players</button>
         <button type="button" class="tab-button" data-tab="stats" data-admin-only hidden>
             Game Stats
         </button>
@@ -89,7 +91,8 @@
                         <div class="player-picker-toolbar">
                             <input type="search" data-player-search aria-label="Search players" placeholder="Search players">
                             <div class="player-picker-filters" role="group" aria-label="Player filter">
-                                <button type="button" data-player-filter="all" aria-pressed="true">All</button>
+                                <button type="button" data-player-filter="active" aria-pressed="true">Active</button>
+                                <button type="button" data-player-filter="all" aria-pressed="false">All</button>
                                 <button type="button" data-player-filter="selected" aria-pressed="false">Selected</button>
                             </div>
                             <select data-player-sort aria-label="Sort players">
@@ -97,6 +100,10 @@
                                 <option value="rating-high">Highest rating</option>
                                 <option value="rating-low">Lowest rating</option>
                             </select>
+                        </div>
+                        <div class="player-picker-status" data-picker-status hidden>
+                            <span role="status"></span>
+                            <button type="button" data-retry-player-picker hidden>Retry</button>
                         </div>
                         <div class="player-picker-grid" data-player-tiles></div>
                     </div>
@@ -158,6 +165,63 @@
   <!-- results generated here -->
 </div>
 
+</section>
+
+<section id="players-tab" class="tab-panel" data-admin-only hidden aria-labelledby="players-title">
+  <div class="players-page">
+    <h2 id="players-title">Players</h2>
+    <div class="players-layout">
+      <section class="players-directory" aria-label="Player directory">
+        <div class="players-toolbar">
+          <input type="search" data-directory-search aria-label="Search player directory" placeholder="Search players">
+          <div role="group" aria-label="Player activity">
+            <button type="button" data-directory-filter="active" aria-pressed="true">Active</button>
+            <button type="button" data-directory-filter="all" aria-pressed="false">All</button>
+            <button type="button" data-directory-filter="inactive" aria-pressed="false">Inactive</button>
+          </div>
+          <button type="button" data-directory-retry hidden>Retry</button>
+        </div>
+        <p data-directory-status role="status"></p>
+        <div class="players-table-scroll" tabindex="0" aria-label="Player directory table">
+          <table class="players-table">
+            <thead><tr>
+              <th scope="col" aria-sort="ascending"><button type="button" data-directory-sort="display_name">Player</button></th>
+              <th scope="col"><button type="button" data-directory-sort="default_rating">Rating</button></th>
+              <th scope="col"><button type="button" data-directory-sort="games_played">Games</button></th>
+              <th scope="col"><button type="button" data-directory-sort="last_played">Last played</button></th>
+              <th scope="col">Status</th>
+              <th scope="col"><button type="button" data-directory-sort="assessed_roles">Profile</button></th>
+            </tr></thead>
+            <tbody data-directory-rows></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="players-profile" aria-label="Player profile">
+        <h3 data-profile-name>Player profile</h3>
+        <p data-profile-status role="status">Select a player.</p>
+        <button type="button" data-reload-profile hidden>Reload profile</button>
+        <form data-player-profile hidden>
+          <div class="player-profile-basics">
+            <label>Base rating <input name="rating" type="number" min="0" max="100" step="1" required></label>
+            <label>Status
+              <select name="activity" aria-label="Status">
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </label>
+          </div>
+          <fieldset class="player-assessments">
+            <legend>Role proficiency relative to this player’s strongest role</legend>
+            <div class="player-assessment-heading"><span>Role</span><span>Proficiency</span></div>
+            <div data-player-assessments></div>
+          </fieldset>
+          <div class="player-profile-actions">
+            <button type="submit" class="player-profile-save" disabled>Save profile</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
 </section>
 
 <section id="stats-tab" class="tab-panel" data-admin-only hidden>
