@@ -372,7 +372,9 @@ export async function refreshStats() {
             "KDA"
         ],
         playerStats.map(player => [
-            escapeHtml(player.name),
+            player.nickname && player.nickname !== player.name
+              ? `${escapeHtml(player.nickname)} <small>(${escapeHtml(player.name)})</small>`
+              : escapeHtml(player.name),
             player.games,
             player.wins,
             player.losses,

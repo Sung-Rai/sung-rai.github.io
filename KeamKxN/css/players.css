@@ -209,3 +209,52 @@
     padding: 0.7rem 0 0;
   }
 }
+.players-page .player-original-name {
+  display: block;
+  color: var(--dark-color-2);
+  font-weight: normal;
+}
+
+.player-nickname:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  margin-block: 0.4rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.player-nickname form:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.player-nickname [role="status"] {
+  flex-basis: 100%;
+}
+
+.player-nickname [role="status"]:empty {
+  display: none;
+}
+
+.owner-dialog {
+  width: min(23rem, calc(100% - 2rem));
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid var(--border-color-2);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  color: var(--dark-color-1);
+}
+
+.owner-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.owner-dialog label {
+  display: grid;
+  gap: 0.2rem;
+  margin-block: 0.5rem;
+}

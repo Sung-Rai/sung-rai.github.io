@@ -216,7 +216,8 @@ export async function fetchGames() {
         assists,
         players (
           stable_key,
-          display_name
+          display_name,
+          player_nicknames(nickname)
         )
       ),
       game_bans (
@@ -236,12 +237,14 @@ export async function fetchGames() {
 export async function fetchPlayers() {
   const { data, error } = await supabase
     .from("players")
-    .select("id, stable_key, display_name, default_rating")
+    .select("id, stable_key, display_name, default_rating, player_nicknames(nickname)")
     .order("display_name", { ascending: true });
 
   if (error) throw error;
 
-  return data ?? [];
+  return (data ?? []).map(({ player_nicknames, ...player }) => ({
+    ...player, nickname: player_nicknames?.nickname ?? null
+  }));
 }
 
 export async function importCompletedGames(games) {

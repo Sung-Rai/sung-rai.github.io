@@ -118,7 +118,8 @@ document.getElementById("logout-btn")?.addEventListener("click", async () => {
   await refreshAuthState();
 });
 
-supabase.auth.onAuthStateChange(() => {
+supabase.auth.onAuthStateChange(event => {
+  if (event === "SIGNED_OUT") playersTab.lockOwner();
   refreshAuthState();
 });
 
@@ -148,20 +149,21 @@ function renderSavedPlayers() {
     const isUsed = participants.some(ap => ap.id === p.id);
 
     row.innerHTML = `
-    <span style="color:${p.color}">●</span>
-    <span>${p.name}</span>
-    <span>(${p.value ?? 50})</span>
+    <span>●</span>
+    <span>${escapeHtml(p.name)}</span>
+    <span>(${escapeHtml(p.value ?? 50)})</span>
 
     <span class="player-controls">
-      <button data-id="${p.id}" type="button" class="add-to-team selector" ${isUsed ? "disabled" : ""}>
+      <button data-id="${escapeHtml(p.id)}" type="button" class="add-to-team selector" ${isUsed ? "disabled" : ""}>
         Use
       </button>
 
-      <button data-id="${p.id}" type="button" class="delete-player selector">
+      <button data-id="${escapeHtml(p.id)}" type="button" class="delete-player selector">
         Delete
       </button>
     </span>
     `;
+    row.firstElementChild.style.color = p.color;
 
     container.appendChild(row);
   });
@@ -333,6 +335,7 @@ async function loadDatabasePlayers() {
 
   if (registry.status === "fulfilled") {
     databasePlayers = registry.value;
+    refreshSlider();
     renderManualGameForm();
   }
   playerActivity = activity.status === "fulfilled" ? activity.value : null;
@@ -525,9 +528,11 @@ function positionDot(dot, value) {
 function createParticipant(p) {
   // Create the dot
   const dot = document.createElement("div");
+  const identity = getDatabasePlayerById(p.dbPlayerId);
+  const label = (!p.nameEdited && identity?.nickname) || p.name;
   dot.className = "participant-dot";
   dot.dataset.id = p.id;
-  dot.dataset.name = p.name;
+  dot.dataset.name = label;
   dot.style.backgroundColor = p.color || "#3b82f6";
   line.appendChild(dot);
 
@@ -538,12 +543,17 @@ function createParticipant(p) {
   // Name input
   const nameInput = document.createElement("input");
   nameInput.type = "text";
-  nameInput.value = p.name;
+  nameInput.value = label;
   nameInput.className = "participant-name";
+  if (identity?.display_name && label !== identity.display_name) {
+    nameInput.title = identity.display_name;
+    nameInput.setAttribute("aria-label", `Player name, original username ${identity.display_name}`);
+  }
   row.appendChild(nameInput);
 
   nameInput.addEventListener("input", (e) => {
     p.name = e.target.value;
+    p.nameEdited = true;
     dot.dataset.name = p.name;
     updatePlayerPicker();
   });
@@ -600,8 +610,8 @@ function displayTeams(players, solution) {
   const teamB = document.createElement("div");
   teamB.className = "team";
 
-  teamA.innerHTML = `<h2>${teamAName}</h2>`;
-  teamB.innerHTML = `<h2>${teamBName}</h2>`;
+  teamA.innerHTML = `<h2>${escapeHtml(teamAName)}</h2>`;
+  teamB.innerHTML = `<h2>${escapeHtml(teamBName)}</h2>`;
 
   let totalA = 0;
   let totalB = 0;
@@ -610,8 +620,8 @@ function displayTeams(players, solution) {
     const aPlayer = solution.find(p => p.team === "A" && p.role === role);
     const bPlayer = solution.find(p => p.team === "B" && p.role === role);
 
-    const aName = players[aPlayer.playerIndex].name;
-    const bName = players[bPlayer.playerIndex].name;
+    const aName = generatedPlayerLabel(players[aPlayer.playerIndex]);
+    const bName = generatedPlayerLabel(players[bPlayer.playerIndex]);
 
     const aRating = Math.round(players[aPlayer.playerIndex].ratings?.[role] ?? 0);
     const bRating = Math.round(players[bPlayer.playerIndex].ratings?.[role] ?? 0);
@@ -651,6 +661,13 @@ function displayTeams(players, solution) {
   }
 }
 
+function generatedPlayerLabel(player) {
+  const label = escapeHtml(player.nickname || player.name);
+  return player.nickname && player.nickname !== player.originalName
+    ? `${label} <small>(${escapeHtml(player.originalName)})</small>`
+    : label;
+}
+
 function createPostGameForm(players, solution, teamAName, teamBName) {
   const panel = document.createElement("section");
   panel.className = "post-game-panel";
@@ -671,8 +688,8 @@ function createPostGameForm(players, solution, teamAName, teamBName) {
       <label>
         Winning Team
         <select id="completed-game-winner">
-          <option value="A">${teamAName}</option>
-          <option value="B">${teamBName}</option>
+          <option value="A">${escapeHtml(teamAName)}</option>
+          <option value="B">${escapeHtml(teamBName)}</option>
         </select>
       </label>
 
@@ -706,12 +723,12 @@ function createPostGameForm(players, solution, teamAName, teamBName) {
 
     <div class="post-game-grid">
       <div class="post-game-team">
-        <h4>${teamAName}</h4>
+        <h4>${escapeHtml(teamAName)}</h4>
         <div id="post-game-team-a"></div>
       </div>
 
       <div class="post-game-team">
-        <h4>${teamBName}</h4>
+        <h4>${escapeHtml(teamBName)}</h4>
         <div id="post-game-team-b"></div>
       </div>
     </div>
@@ -815,14 +832,14 @@ function createPostGamePlayerRow(players, solutionEntry) {
 
   const row = document.createElement("div");
   row.className = "post-game-row";
-  row.dataset.playerName = player.name;
+  row.dataset.playerName = player.originalName ?? player.name;
   row.dataset.team = solutionEntry.team;
   row.dataset.role = solutionEntry.role;
   row.dataset.dbPlayerId = player.dbPlayerId ?? "";
   row.dataset.stableKey = player.stableKey ?? "";
   row.innerHTML = `
     <strong>${solutionEntry.role}</strong>
-    <span>${player.name}</span>
+    <span>${generatedPlayerLabel(player)}</span>
     <input data-field="champion" data-champion-input type="text" placeholder="Champion" required>
     <input data-field="kills" type="number" min="0" placeholder="K">
     <input data-field="deaths" type="number" min="0" placeholder="D">
@@ -1245,11 +1262,14 @@ function renderManualGameForm() {
 
 function generatePlayersFromSliders() {
   return participants.map((p) => {
+    const identity = getDatabasePlayerById(p.dbPlayerId);
     return {
       id: p.id,
       dbPlayerId: p.dbPlayerId ?? null,
       stableKey: p.stableKey ?? null,
       name: p.name,
+      originalName: identity?.display_name,
+      nickname: p.nameEdited ? null : identity?.nickname,
       color: p.color,
       value: p.value,
       ratings: ROLE_KEYS.reduce((acc, role) => {
@@ -1320,7 +1340,7 @@ function renderSavedPresets() {
     row.className = "saved-preset-row";
 
     row.innerHTML = `
-      <span>${preset.name}</span>
+      <span>${escapeHtml(preset.name)}</span>
       <span class="preset-controls">
         <button data-index="${index}" type="button" class="load-preset-btn selector">Load</button>
         ${preset.default ? "" : `<button data-index="${index}" type="button" class="delete-preset-btn selector">Delete</button>`}
@@ -1447,6 +1467,12 @@ setupStatsTab({
 
 const playersTab = setupPlayersTab({
   isAdmin: () => adminMode,
+  onNicknameSaved(id, nickname) {
+    const player = getDatabasePlayerById(id);
+    if (player) player.nickname = nickname;
+    refreshSlider();
+    refreshStats();
+  },
   onSaved(profile) {
     playerLoadRequest += 1;
     if (playerLoadState === "loading") {

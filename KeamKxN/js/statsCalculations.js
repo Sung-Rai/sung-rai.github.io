@@ -12,6 +12,7 @@ function ensurePlayer(stats, player) {
     stats.set(key, {
       stableKey: key,
       name: player.display_name,
+      nickname: player.player_nicknames?.nickname ?? null,
       games: 0,
       wins: 0,
       losses: 0,
