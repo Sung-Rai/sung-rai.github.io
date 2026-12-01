@@ -1,6 +1,7 @@
 import { ROLE_KEYS } from "./teamAlgorithm.js";
 import { searchText } from "./playerPicker.js";
 import { fetchPlayerDirectory, fetchPlayerProfile, savePlayerProfile } from "./playerProfilesApi.js";
+import { setupOwnerLock } from "./ownerLock.js";
 
 const roleNames = { Top: "Top", Jun: "Jungle", Mid: "Mid", Adc: "ADC", Sup: "Support" };
 const proficiencyOptions = [
@@ -19,7 +20,7 @@ function assessmentSelect(role) {
   return select;
 }
 
-export function setupPlayersTab({ isAdmin, onSaved }) {
+export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
   const tab = document.getElementById("players-tab");
   const directory = tab.querySelector("[data-directory-rows]");
   const directoryStatus = tab.querySelector("[data-directory-status]");
@@ -33,6 +34,11 @@ export function setupPlayersTab({ isAdmin, onSaved }) {
   const form = tab.querySelector("[data-player-profile]");
   const assessmentRows = tab.querySelector("[data-player-assessments]");
   const submit = form.querySelector("[type='submit']");
+  const nicknamePanel = tab.querySelector("[data-nickname-panel]");
+  const nicknameLabel = tab.querySelector("[data-nickname-label]");
+  const nicknameStatus = tab.querySelector("[data-nickname-status]");
+  const nicknameForm = tab.querySelector("[data-nickname-form]");
+  const ownerToggle = tab.querySelector("[data-owner-toggle]");
   const names = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
   let records = [];
@@ -45,6 +51,55 @@ export function setupPlayersTab({ isAdmin, onSaved }) {
   let profileRequest = 0;
   let saving = false;
   let needsReload = false;
+  let savingNickname = false;
+
+  const owner = setupOwnerLock(tab.querySelector(".owner-dialog"), message => {
+    nicknameStatus.textContent = message;
+    renderNickname();
+  });
+
+  function renderNickname() {
+    const editing = owner.unlocked();
+    nicknamePanel.hidden = !profile;
+    ownerToggle.textContent = editing ? "Lock Owner" : "Unlock Owner";
+    nicknameForm.hidden = !editing || !profile;
+    nicknameForm.elements.nickname.value = editing ? profile?.nickname ?? "" : "";
+    nicknameLabel.hidden = editing;
+    nicknameLabel.textContent = profile?.nickname ? `Nickname: ${profile.nickname}` : "No nickname";
+  }
+
+  ownerToggle.addEventListener("click", () => {
+    if (owner.unlocked()) owner.lock("Owner mode locked.");
+    else if (isAdmin()) owner.open();
+  });
+  nicknameForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!profile || !isAdmin() || savingNickname) return;
+    const id = profile.id;
+    const value = nicknameForm.elements.nickname.value.trim();
+    if ([...value].length > 32 || /\p{Cc}/u.test(value)) {
+      nicknameStatus.textContent = "Use up to 32 characters without control characters.";
+      return;
+    }
+    savingNickname = true;
+    try {
+      const nickname = await owner.save(id, value || null);
+      if (!isAdmin()) return;
+      const row = records.find(item => item.player_id === id);
+      if (row) row.nickname = nickname;
+      if (profile?.id === id) {
+        profile.nickname = nickname;
+        renderNickname();
+        nicknameStatus.textContent = "Nickname saved.";
+      }
+      renderDirectory();
+      onNicknameSaved(id, nickname);
+    } catch {
+      if (profile?.id === id && owner.unlocked()) nicknameStatus.textContent = "Could not save nickname. Try again.";
+    } finally {
+      savingNickname = false;
+    }
+  });
 
   for (const role of ROLE_KEYS) {
     const row = document.createElement("div");
@@ -59,10 +114,10 @@ export function setupPlayersTab({ isAdmin, onSaved }) {
     const query = searchText(search.value.trim());
     const visible = records.filter(row =>
       (filter === "all" || row.is_active === (filter === "active")) &&
-      searchText(row.display_name).includes(query)
+      (searchText(row.display_name).includes(query) || searchText(row.nickname).includes(query))
     ).sort((a, b) => {
-      const lhs = a[sortKey];
-      const rhs = b[sortKey];
+      const lhs = sortKey === "display_name" ? a.nickname ?? a.display_name : a[sortKey];
+      const rhs = sortKey === "display_name" ? b.nickname ?? b.display_name : b[sortKey];
       if (lhs == null && rhs != null) return 1;
       if (rhs == null && lhs != null) return -1;
       const difference = typeof lhs === "number" ? lhs - rhs : names.compare(lhs ?? "", rhs ?? "");
@@ -80,7 +135,13 @@ export function setupPlayersTab({ isAdmin, onSaved }) {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.profileId = player.player_id;
-      button.textContent = player.display_name;
+      button.textContent = player.nickname ?? player.display_name;
+      if (player.nickname && player.nickname !== player.display_name) {
+        const original = document.createElement("small");
+        original.className = "player-original-name";
+        original.textContent = player.display_name;
+        button.append(original);
+      }
       if (chosen) button.setAttribute("aria-current", "true");
       cell.append(button);
       row.append(cell);
@@ -150,6 +211,7 @@ export function setupPlayersTab({ isAdmin, onSaved }) {
   function showProfile(next) {
     profile = next;
     nameHeading.textContent = next.name;
+    renderNickname();
     form.elements.rating.value = next.rating;
     form.elements.activity.value = next.active ? "active" : "inactive";
     for (const { role, proficiency } of next.roles) {
@@ -164,6 +226,8 @@ export function setupPlayersTab({ isAdmin, onSaved }) {
     const request = ++profileRequest;
     selectedId = id;
     profile = null;
+    nicknameStatus.textContent = "";
+    renderNickname();
     needsReload = false;
     nameHeading.textContent = records.find(row => row.player_id === id)?.display_name ?? "Player profile";
     profileStatus.textContent = "Loading profile…";
@@ -251,12 +315,14 @@ export function setupPlayersTab({ isAdmin, onSaved }) {
   });
 
   return {
+    lockOwner: owner.lock,
     reset() {
       directoryRequest += 1;
       profileRequest += 1;
       records = [];
       selectedId = null;
       profile = null;
+      owner.lock();
       saving = false;
       needsReload = false;
       for (const control of form.elements) control.disabled = false;

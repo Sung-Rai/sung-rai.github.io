@@ -68,13 +68,14 @@ export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster, 
         player,
         participant,
         base,
-        name: participant?.name || player?.display_name || "Unnamed player",
+        name: (!participant?.nameEdited && player?.nickname) || participant?.name || player?.display_name || "Unnamed player",
         rating: Number(participant?.value ?? base ?? 50),
         inactive: activity?.get(player?.id ?? participant?.dbPlayerId) === false,
         key: player ? `player-${player.id}` : `participant-${participant.id}`
       };
     }).filter(entry =>
       searchText(entry.name).includes(query) ||
+      searchText(entry.participant?.name).includes(query) ||
       (entry.player && searchText(entry.player.display_name).includes(query))
     );
     visible.sort((a, b) => {
@@ -111,7 +112,10 @@ export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster, 
       const label = adjusted
         ? `${entry.name}, numberline rating ${entry.rating}, saved rating ${entry.base}`
         : `${entry.name}, rating ${entry.rating}`;
-      button.setAttribute("aria-label", entry.inactive ? `${label}, inactive` : label);
+      const original = entry.player?.display_name;
+      const originalLabel = original && original !== entry.name ? `, original username ${original}` : "";
+      if (originalLabel) button.title = original;
+      button.setAttribute("aria-label", `${label}${originalLabel}${entry.inactive ? ", inactive" : ""}`);
       if (adjusted) {
         const saved = document.createElement("small");
         saved.textContent = `Base ${entry.base}`;

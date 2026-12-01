@@ -201,6 +201,15 @@
         <h3 data-profile-name>Player profile</h3>
         <p data-profile-status role="status">Select a player.</p>
         <button type="button" data-reload-profile hidden>Reload profile</button>
+        <div class="player-nickname" data-nickname-panel hidden>
+          <p data-nickname-label></p>
+          <button type="button" data-owner-toggle>Unlock Owner</button>
+          <form data-nickname-form hidden>
+            <label>Nickname <input name="nickname" maxlength="64" autocomplete="off"></label>
+            <button type="submit">Save nickname</button>
+          </form>
+          <p data-nickname-status role="status"></p>
+        </div>
         <form data-player-profile hidden>
           <div class="player-profile-basics">
             <label>Base rating <input name="rating" type="number" min="0" max="100" step="1" required></label>
@@ -222,6 +231,17 @@
         </form>
       </section>
     </div>
+    <dialog class="owner-dialog" aria-labelledby="owner-dialog-title">
+      <form data-owner-form>
+        <h3 id="owner-dialog-title">Unlock Owner</h3>
+        <label>Owner password <input name="password" type="password" autocomplete="off" required></label>
+        <p data-owner-status role="status"></p>
+        <div class="player-profile-actions">
+          <button type="button" data-owner-cancel>Cancel</button>
+          <button type="submit" class="player-profile-save">Unlock</button>
+        </div>
+      </form>
+    </dialog>
   </div>
 </section>
 

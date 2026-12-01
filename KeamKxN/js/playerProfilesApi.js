@@ -18,14 +18,19 @@ export async function fetchPlayerActivity() {
   return new Map(rows.map(row => [row.player_id, row.is_active]));
 }
 
-export function fetchPlayerDirectory() {
-  return fetchPages(() => supabase.rpc("get_player_directory").order("player_id"));
+export async function fetchPlayerDirectory() {
+  const [directory, nicknames] = await Promise.all([
+    fetchPages(() => supabase.rpc("get_player_directory").order("player_id")),
+    fetchPages(() => supabase.from("player_nicknames").select("player_id,nickname").order("player_id"))
+  ]);
+  const byId = new Map(nicknames.map(row => [row.player_id, row.nickname]));
+  return directory.map(row => ({ ...row, nickname: byId.get(row.player_id) ?? null }));
 }
 
 export async function fetchPlayerProfile(id) {
   const { data, error } = await supabase.from("players").select(`
     id, display_name, default_rating,
-    player_profiles(is_active,revision),
+    player_profiles(is_active,revision), player_nicknames(nickname),
     player_role_profiles(role,proficiency)
   `).eq("id", id).single();
   if (error) throw error;
@@ -34,6 +39,7 @@ export async function fetchPlayerProfile(id) {
   return {
     id: data.id,
     name: data.display_name,
+    nickname: data.player_nicknames?.nickname ?? null,
     rating: data.default_rating,
     active: data.player_profiles?.is_active ?? true,
     revision: data.player_profiles?.revision ?? 0,
