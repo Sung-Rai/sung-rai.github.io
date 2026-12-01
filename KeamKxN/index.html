@@ -10,22 +10,26 @@
     <meta name="author" content="Sung" />
     <meta name="google-site-verification" content="rT6JF76lZZMCwqV2_7MxkrxWOje2mpxhaQhSv-NGp3I" />
 
+    <script src="js/theme.js"></script>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/playerPicker.css">
     <script type="module" src="js/script.js"></script>
 
 </head>
 <body>
     <nav class="navbar">
-        <div class="nav-logo">KeamKxN - A KeamK Clone for LoL</div>
+        <div class="nav-logo">KeamKxN</div>
         <ul class="nav-links">
+            <li>
+                <select id="site-theme" aria-label="Site theme">
+                    <option value="original">Blue-grey</option>
+                    <option value="dark">Dark</option>
+                </select>
+            </li>
             <li><a href="../index.html">Back</a></li>
         </ul>
-    </nav>  
-
-    <section class="title-info">
-        <h1>Welcome to KeamKxN</h1>
-        <p>Your go-to tool for generating balanced League of Legends 5v5 customs with a fancy number-line instead, inspired from <a href="https://www.keamk.com/">KeamK.</a></p>
-    </section>
+    </nav>
     <section id="auth-panel" class="auth-panel">
         <input id="login-username" type="text" placeholder="Username" autocomplete="off">
         <input id="login-password" type="password" placeholder="Password" autocomplete="new-password">
@@ -73,29 +77,42 @@
             
 
             <div class="player-manager full-bleed">
+                <section id="player-picker" class="player-picker" aria-labelledby="player-picker-title">
+                    <div class="player-picker-header">
+                        <h3 id="player-picker-title">Players</h3>
+                        <div class="player-picker-actions">
+                            <p data-roster-count aria-live="polite" aria-atomic="true">0 / 10 selected</p>
+                            <button type="button" id="clearNumberlineBtn" data-clear-roster disabled>Clear selection</button>
+                        </div>
+                    </div>
+                    <div class="player-picker-browse" data-admin-only hidden>
+                        <div class="player-picker-toolbar">
+                            <input type="search" data-player-search aria-label="Search players" placeholder="Search players">
+                            <div class="player-picker-filters" role="group" aria-label="Player filter">
+                                <button type="button" data-player-filter="all" aria-pressed="true">All</button>
+                                <button type="button" data-player-filter="selected" aria-pressed="false">Selected</button>
+                            </div>
+                            <select data-player-sort aria-label="Sort players">
+                                <option value="name">Name A–Z</option>
+                                <option value="rating-high">Highest rating</option>
+                                <option value="rating-low">Lowest rating</option>
+                            </select>
+                        </div>
+                        <div class="player-picker-grid" data-player-tiles></div>
+                    </div>
+                </section>
                 <div class="saved-players-collaper">
-                    <button id="toggle-saved-btn" type="button">Saved Players ▼</button>
-                    <div id="saved-players-list" class="collapsed"></div>
+                    <button id="toggle-saved-btn" type="button" aria-controls="saved-players-list" aria-expanded="false">Saved Players ▼</button>
 
                     <div class="add-player-form">
-                        <input id="newPlayerName" class="newPlayerInput" placeholder="New player name">
-                        <input id="newPlayerRating" class="newPlayerInput" type="number" min="0" max="100" placeholder="Skill (optional)">
-                        <input id="newPlayerColor" type="color" value="#3b82f6">
+                        <input id="newPlayerName" class="newPlayerInput" aria-label="New player name" placeholder="New player name">
+                        <input id="newPlayerRating" class="newPlayerInput" type="number" min="0" max="100" aria-label="Skill (optional)" placeholder="Skill (optional)">
+                        <input id="newPlayerColor" type="color" aria-label="Player colour" value="#3b82f6">
 
                         <button id="savePlayerBtn" class="selector" type="button">Save Player</button>
                         <button id="addPlayerBtn" class="selector" type="button">Add Player</button>
                     </div>
-                    <div class="database-player-picker" data-admin-only hidden>
-                        <h3>Database Players</h3>
-                        <p class="muted">Click a player to add them to the numberline.</p>
-                    <input
-                        id="database-player-search"
-                        class="newPlayerInput"
-                        type="text"
-                        placeholder="Search database players"
-                    >
-                    <div id="database-players-list" class="database-players-list"></div>
-                    </div>
+                    <div id="saved-players-list" class="collapsed" inert></div>
                 </div>
             </div>
 
@@ -113,7 +130,6 @@
 
             <div class="presets-manager full-bleed">
                 <div class="preset-buttons">
-                    <button id="clearNumberlineBtn" type="button" class="selector">Clear Numberline</button>
                     <button id="savePresetBtn" type="button" class="selector">Save Numberline as Preset</button>
                 </div>
 
@@ -198,5 +214,6 @@
   </div>
 </section>
 
+<footer class="site-credit">Inspired by <a href="https://www.keamk.com/">KeamK</a>.</footer>
 </body>
 </html>
