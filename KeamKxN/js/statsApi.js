@@ -244,30 +244,6 @@ export async function fetchPlayers() {
   return data ?? [];
 }
 
-export async function updatePlayerDefaultRatings(updates) {
-  const cleanUpdates = updates
-    .filter(update => update.playerId)
-    .map(update => ({
-      playerId: update.playerId,
-      rating: Math.max(0, Math.min(100, Math.round(Number(update.rating))))
-    }))
-    .filter(update => Number.isFinite(update.rating));
-
-  await Promise.all(
-    cleanUpdates.map(update => {
-      return supabase
-        .from("players")
-        .update({ default_rating: update.rating })
-        .eq("id", update.playerId)
-        .then(({ error }) => {
-          if (error) throw error;
-        });
-    })
-  );
-
-  return cleanUpdates;
-}
-
 export async function importCompletedGames(games) {
   if (!Array.isArray(games)) {
     throw new Error("Import payload must be an array of games.");

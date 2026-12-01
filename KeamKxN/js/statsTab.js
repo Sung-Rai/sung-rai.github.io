@@ -470,10 +470,7 @@ export function setupStatsTab(options = {}) {
   document.querySelectorAll("[data-tab]").forEach(button => {
     button.addEventListener("click", async () => {
       const selectedTab = button.dataset.tab;
-      if (
-        ["stats", "champions", "import", "manual-game"].includes(selectedTab) &&
-        !canUseAdminFeatures()
-      ) {
+      if (button.hasAttribute("data-admin-only") && !canUseAdminFeatures()) {
         alert("Log in to access this section.");
         return;
       }

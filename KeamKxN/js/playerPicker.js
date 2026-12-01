@@ -1,6 +1,6 @@
 export const ROSTER_LIMIT = 10;
 
-function searchText(value) {
+export function searchText(value) {
   return String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 }
 
@@ -10,18 +10,22 @@ function savedRating(player) {
   return Number.isFinite(rating) ? rating : null;
 }
 
-export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster }) {
+export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster, retry }) {
   const count = root.querySelector("[data-roster-count]");
   const clear = root.querySelector("[data-clear-roster]");
   const search = root.querySelector("[data-player-search]");
   const sort = root.querySelector("[data-player-sort]");
   const filters = [...root.querySelectorAll("[data-player-filter]")];
   const grid = root.querySelector("[data-player-tiles]");
+  const status = root.querySelector("[data-picker-status]");
+  const retryButton = root.querySelector("[data-retry-player-picker]");
   const names = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
-  let filter = "all";
+  let filter = "active";
   let players = [];
   let roster = [];
   let canBrowse = false;
+  let activity = null;
+  let loadState = "loading";
 
   function setFilter(value) {
     filter = value;
@@ -39,6 +43,15 @@ export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster }
       return;
     }
 
+    const loadMessages = {
+      loading: "Loading players and activity…",
+      playersError: "Could not load registered players.",
+      activityError: "Could not load activity. Choose All to see registered players."
+    };
+    status.hidden = loadState === "ready";
+    status.querySelector("[role='status']").textContent = loadMessages[loadState] ?? "";
+    retryButton.hidden = !loadState.endsWith("Error");
+
     const playerById = new Map(players.map(player => [String(player.id), player]));
     const selectedById = new Map(roster.filter(row => row.dbPlayerId != null)
       .map(row => [String(row.dbPlayerId), row]));
@@ -46,7 +59,8 @@ export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster }
       ? roster.map(participant => ({
           participant, player: playerById.get(String(participant.dbPlayerId))
         }))
-      : players.map(player => ({ player, participant: selectedById.get(String(player.id)) }));
+      : players.filter(player => filter === "all" || (activity && activity.get(player.id) !== false))
+        .map(player => ({ player, participant: selectedById.get(String(player.id)) }));
     const query = searchText(search.value.trim());
     const visible = entries.map(({ player, participant }) => {
       const base = savedRating(player);
@@ -56,6 +70,7 @@ export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster }
         base,
         name: participant?.name || player?.display_name || "Unnamed player",
         rating: Number(participant?.value ?? base ?? 50),
+        inactive: activity?.get(player?.id ?? participant?.dbPlayerId) === false,
         key: player ? `player-${player.id}` : `participant-${participant.id}`
       };
     }).filter(entry =>
@@ -83,13 +98,20 @@ export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster }
       const name = document.createElement("span");
       name.className = "player-picker-name";
       name.textContent = entry.name;
+      if (entry.inactive) {
+        const badge = document.createElement("small");
+        badge.className = "player-picker-inactive";
+        badge.textContent = "Inactive";
+        name.append(badge);
+      }
       const rating = document.createElement("span");
       rating.className = "player-picker-rating";
       rating.textContent = entry.rating;
       const adjusted = entry.base != null && selected && entry.rating !== entry.base;
-      button.setAttribute("aria-label", adjusted
+      const label = adjusted
         ? `${entry.name}, numberline rating ${entry.rating}, saved rating ${entry.base}`
-        : `${entry.name}, rating ${entry.rating}`);
+        : `${entry.name}, rating ${entry.rating}`;
+      button.setAttribute("aria-label", entry.inactive ? `${label}, inactive` : label);
       if (adjusted) {
         const saved = document.createElement("small");
         saved.textContent = `Base ${entry.base}`;
@@ -109,11 +131,11 @@ export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster }
       next.append(button);
     }
 
-    if (!visible.length) {
+    if (!visible.length && (loadState === "ready" || (filter === "selected" && loadState !== "loading"))) {
       const empty = document.createElement("p");
       empty.className = "player-picker-empty";
       empty.textContent = query ? "No matching players." : filter === "selected"
-        ? "No players selected." : "No database players available.";
+        ? "No players selected." : filter === "active" ? "No active players." : "No registered players.";
       next.append(empty);
     }
     grid.replaceChildren(next);
@@ -125,6 +147,7 @@ export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster }
   search.addEventListener("input", render);
   sort.addEventListener("change", render);
   clear.addEventListener("click", clearRoster);
+  retryButton.addEventListener("click", retry);
   for (const button of filters) {
     button.addEventListener("click", () => {
       setFilter(button.dataset.playerFilter);
@@ -133,16 +156,18 @@ export function setupPlayerPicker(root, { addPlayer, removePlayer, clearRoster }
   }
 
   return {
-    update(databasePlayers, participants, adminMode) {
+    update(databasePlayers, participants, adminMode, activitySnapshot, state) {
       players = databasePlayers;
       roster = participants;
       canBrowse = adminMode;
+      activity = activitySnapshot;
+      loadState = state;
       render();
     },
     reset() {
       search.value = "";
       sort.value = "name";
-      setFilter("all");
+      setFilter("active");
     }
   };
 }

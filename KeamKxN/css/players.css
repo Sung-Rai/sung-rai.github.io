@@ -1,0 +1,211 @@
+.players-page {
+  width: min(1180px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 1.25rem 0;
+  color: var(--dark-color-1);
+}
+
+.players-page h2 {
+  margin-bottom: 0.65rem;
+  font-size: 1.25rem;
+}
+
+.players-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(365px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.players-directory,
+.players-profile {
+  min-width: 0;
+}
+
+.players-profile {
+  border-left: 1px solid var(--border-color-2);
+  padding-left: 1rem;
+}
+
+.players-profile h3 {
+  margin-bottom: 0.55rem;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+.players-toolbar,
+.players-toolbar [role="group"],
+.player-profile-basics,
+.player-profile-actions,
+.player-picker-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.players-toolbar input {
+  min-width: 9rem;
+  flex: 1;
+}
+
+.players-page :is(button, input, select) {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-color-2);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.players-page button[aria-pressed="true"],
+.players-page button:hover:not(:disabled) {
+  border-color: var(--blue-color-1-hover);
+}
+
+.players-page button[aria-pressed="true"] {
+  font-weight: 700;
+  background: var(--light-color-4);
+}
+
+.players-page :is(button, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--blue-color-1-hover);
+  outline-offset: 1px;
+}
+
+.players-table-scroll {
+  overflow-x: auto;
+  margin-top: 0.5rem;
+}
+
+.players-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card-bg);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.players-table :is(th, td) {
+  padding: 0.22rem 0.4rem;
+  border-bottom: 1px solid var(--border-color-3);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.players-table thead th {
+  background: var(--card-bg-soft);
+}
+
+.players-table button {
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+
+.players-table thead button {
+  font-weight: 700;
+  padding-inline: 0;
+  font-size: inherit;
+}
+
+.players-table [aria-sort="ascending"] button::after { content: " ↑"; }
+.players-table [aria-sort="descending"] button::after { content: " ↓"; }
+
+.players-table .current-player {
+  background: var(--light-color-4);
+}
+
+.player-profile-basics {
+  gap: 0.6rem;
+  margin-bottom: 0.65rem;
+}
+
+.player-profile-basics label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.83rem;
+}
+
+.player-profile-basics input {
+  width: 6rem;
+}
+
+.player-assessments {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.player-assessments legend {
+  margin-bottom: 0.35rem;
+  color: var(--dark-color-2);
+  font-size: 0.82rem;
+}
+
+.player-assessment-heading,
+.player-assessment-row {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.player-assessment-heading {
+  color: var(--dark-color-2);
+  font-size: 0.75rem;
+  margin-bottom: 0.25rem;
+}
+
+.player-assessment-row {
+  margin-bottom: 0.3rem;
+  font-size: 0.82rem;
+}
+
+.player-assessment-row select {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0.3rem;
+}
+
+.player-profile-actions {
+  margin-top: 0.5rem;
+}
+
+.players-page .player-profile-save {
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
+  border-color: transparent;
+}
+
+.players-page button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.players-page [role="status"]:not(:empty),
+.player-picker-status {
+  margin-block: 0.35rem;
+  font-size: 0.83rem;
+}
+
+.player-picker-inactive {
+  display: block;
+  color: var(--picker-muted);
+  font-size: 0.68rem;
+  font-weight: 400;
+}
+
+@media (max-width: 840px) {
+  .players-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .players-profile {
+    border-left: 0;
+    border-top: 1px solid var(--border-color-2);
+    padding: 0.7rem 0 0;
+  }
+}
