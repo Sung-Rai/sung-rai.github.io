@@ -1,0 +1,532 @@
+.compact-labels {
+  display: none;
+}
+
+:root[data-theme^="dec-2026-"] {
+  & .appearance-menu {
+    position: relative;
+    z-index: 20;
+  }
+
+  & .appearance-menu summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.125rem;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid var(--dec-border);
+    border-radius: 5px;
+    background: var(--dec-chrome);
+    color: var(--dec-ink);
+    cursor: pointer;
+    font-size: 0.8125rem;
+    list-style: none;
+  }
+
+  & .appearance-menu summary::-webkit-details-marker {
+    display: none;
+  }
+
+  & .appearance-menu summary::after {
+    content: "";
+    width: 0.36rem;
+    height: 0.36rem;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  & .appearance-menu[open] summary {
+    border-color: var(--dec-accent);
+    background: var(--dec-highlight);
+  }
+
+  & .appearance-options {
+    position: absolute;
+    inset: calc(100% + 0.35rem) 0 auto auto;
+    display: grid;
+    width: min(17rem, calc(100vw - 2rem));
+    gap: 0.65rem;
+    padding: 0.85rem;
+    border: 1px solid var(--dec-control-edge);
+    border-radius: 7px;
+    background: var(--dec-panel);
+    box-shadow: var(--dec-shadow);
+  }
+
+  & .appearance-options label {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--dec-muted);
+    font-size: 0.78rem;
+  }
+
+  & .appearance-options select {
+    width: 100%;
+    min-height: 2.125rem;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid var(--dec-control-edge);
+    border-radius: 5px;
+    background: var(--dec-control);
+    color: var(--dec-ink);
+    font-size: 0.875rem;
+  }
+
+  & #generator-tab {
+    --selection-strength: 24%;
+    --craft-selection: color-mix(in srgb, var(--dec-accent) var(--selection-strength), var(--dec-panel));
+    --craft-stage: color-mix(in srgb, var(--dec-panel) 65%, var(--dec-raised));
+  }
+
+  &[data-theme="dec-2026-dark"] #generator-tab {
+    --selection-strength: 21%;
+  }
+
+  & .nav-logo {
+    font-size: clamp(1.05rem, 1.6vw, 1.28rem);
+    line-height: 1.2;
+  }
+
+  & .tab-button {
+    font-size: 0.875rem;
+  }
+
+  & #generator-tab .player-picker .player-picker-tile[aria-pressed="true"] {
+    border-color: color-mix(in srgb, var(--dec-accent) 58%, var(--dec-border));
+    background: var(--craft-selection);
+    box-shadow: none;
+  }
+
+  & #generator-tab .player-picker .player-picker-tile[aria-pressed="true"]:hover {
+    border-color: var(--dec-accent);
+    background: color-mix(in srgb, var(--dec-accent) calc(var(--selection-strength) + 6%), var(--dec-panel));
+  }
+
+  & #generator-tab .player-picker-tile[aria-pressed="true"] .player-picker-check {
+    color: color-mix(in srgb, var(--dec-accent) 73%, var(--dec-ink));
+  }
+
+  & #generator-tab :is(.player-picker-header h3, .workspace-roster-heading, .numberline-heading) {
+    font-size: 1.12rem;
+    letter-spacing: -0.025em;
+    font-weight: 650;
+  }
+
+  & #generator-tab .participant-row .participant-name {
+    font-weight: 550;
+    font-size: 0.875rem;
+  }
+
+  & #generator-tab .form-actions button[type="submit"] {
+    padding-inline: 1.05rem;
+    font-size: 0.9rem;
+  }
+
+  & #generator-tab .participant-dot::after {
+    display: none;
+  }
+
+  & #generator-tab .participant-dot.numberline-linked {
+    z-index: 12;
+    outline: 2px solid color-mix(in srgb, var(--marker-colour) 72%, var(--dec-ink));
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
+  & #generator-tab .participant-row.numberline-linked {
+    background: var(--dec-raised);
+    box-shadow: inset 0 0 0 1px var(--dec-control-edge);
+  }
+
+  & #generator-tab .player-picker .player-picker-tile.numberline-linked {
+    outline: 1px solid var(--dec-control-edge);
+    outline-offset: 1px;
+  }
+
+  & .numberline-feedback {
+    position: fixed;
+    z-index: 16;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  & .numberline-guide {
+    position: absolute;
+    border-inline-start: 2px dotted color-mix(in srgb, var(--feedback-colour) 62%, var(--dec-ink));
+    transform: translateX(-50%);
+  }
+
+  & .numberline-tooltip {
+    position: absolute;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    width: max-content;
+    gap: 0.55rem;
+    padding: 0.39rem 0.63rem;
+    border: 1px solid var(--dec-control-edge);
+    border-radius: 6px;
+    background: var(--dec-control);
+    color: var(--dec-ink);
+    box-shadow: var(--dec-shadow);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  & .numberline-tooltip-name {
+    overflow-wrap: anywhere;
+  }
+
+  & .numberline-tooltip-colour {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--feedback-colour);
+  }
+
+  & .numberline-tooltip strong {
+    padding-inline-start: 0.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & #players-tab .players-page {
+    width: min(94rem, calc(100% - 2 * var(--dec-gutter)));
+  }
+
+  & #players-tab .players-table :is(th, td) {
+    font-size: 0.875rem;
+  }
+
+  & #players-tab .players-table :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(6)),
+  & #players-tab .players-table th:is(:nth-child(2), :nth-child(3), :nth-child(6)) button {
+    text-align: end;
+  }
+
+  & #generator-tab .player-picker-rating {
+    font-weight: 600;
+  }
+
+  & #generator-tab .player-picker-rating small {
+    font-weight: 400;
+  }
+
+  &:is([data-workspace-layout="refined"], [data-workspace-layout="studio"], [data-workspace-layout="side"]) #generator-tab {
+    & .form-container .full-bleed {
+      border-bottom-color: var(--dec-rule);
+    }
+
+    & .player-manager .add-player-form {
+      grid-template-columns: minmax(9rem, 19rem) minmax(6rem, 8rem) 2.25rem auto auto;
+      justify-content: start;
+    }
+
+    & .player-picker-toolbar input {
+      flex: 0 1 25rem;
+    }
+
+    & .player-picker-toolbar > select {
+      margin-inline-start: 0.2rem;
+    }
+
+    & .participant-row {
+      border-color: transparent;
+      background: var(--dec-chrome);
+    }
+
+    & .participant-row:is(:hover, :focus-within) {
+      border-color: transparent;
+      background: var(--dec-raised);
+    }
+
+    & .workspace-rating {
+      border-color: transparent;
+      border-bottom-color: var(--dec-control-edge);
+      border-radius: 3px 3px 0 0;
+      background: transparent;
+      color: var(--dec-ink);
+    }
+
+    & .workspace-rating:is(:hover, :focus) {
+      border-bottom-color: var(--dec-accent);
+      background: var(--dec-control);
+    }
+
+    & .numberline-axis {
+      min-height: 9.75rem;
+      border: 0;
+      background: var(--craft-stage);
+    }
+  }
+
+  & :is(.teams-container) .team {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &:is([data-workspace-layout="refined"], [data-workspace-layout="studio"]) #generator-tab {
+    & .player-picker-grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.3rem), 1fr));
+    }
+
+    & .form-container .naming-container {
+      grid-template-columns: minmax(8rem, 13rem) minmax(0, 29rem);
+      justify-content: start;
+    }
+
+    & .form-container :is(.naming-container, .player-manager, .participants-bg) {
+      border-bottom: 0;
+    }
+
+    & .form-container .participants-bg {
+      padding-top: 0.4rem;
+    }
+
+    & .form-container :is(.presets-manager, .form-actions-bg) {
+      border-top: 1px solid var(--dec-rule);
+    }
+
+    & .team h2 {
+      padding-block: 0.65rem;
+    }
+
+    & .team .role-row:not(.total-row) {
+      border-bottom-color: transparent;
+    }
+
+    & .team .role-row:nth-child(odd):not(.total-row) {
+      background: var(--dec-chrome);
+    }
+  }
+
+  &[data-workspace-layout="studio"] #generator-tab {
+    & .generator-heading h1 {
+      font-size: clamp(1.8rem, 3vw, 2.35rem);
+      letter-spacing: -0.052em;
+    }
+
+    & .form-container {
+      overflow: visible;
+      border: 0;
+      background: transparent;
+    }
+
+    & .form-container .full-bleed {
+      padding-inline: 0;
+    }
+
+    & .form-container .naming-container {
+      background: transparent;
+    }
+
+    & .form-container .player-manager {
+      margin-top: 0.45rem;
+      padding-inline: var(--workspace-pad);
+      border-top: 1px solid var(--dec-rule);
+      border-radius: var(--dec-radius) var(--dec-radius) 0 0;
+      background: color-mix(in srgb, var(--dec-panel) 62%, var(--dec-canvas));
+    }
+
+    & .form-container .participants-bg {
+      padding-inline: var(--workspace-pad);
+      padding-bottom: 0.6rem;
+      border-radius: 0 0 var(--dec-radius) var(--dec-radius);
+      background: color-mix(in srgb, var(--dec-panel) 62%, var(--dec-canvas));
+    }
+
+    & .numberline-axis {
+      padding-inline: 0.45rem;
+      border: 0;
+      background: color-mix(in srgb, var(--dec-panel) 48%, transparent);
+    }
+
+    & .form-container :is(.presets-manager, .form-actions-bg) {
+      border-top: 0;
+    }
+  }
+
+  &[data-numberline-style="compact"] #generator-tab {
+
+    & .participant-row > span {
+      display: none;
+    }
+
+    & .workspace-rating {
+      display: block;
+      width: 3.3rem;
+      min-height: 1.7rem;
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+
+    & .compact-labels {
+      display: block;
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    & #participants-container .shared-line {
+      margin-top: 7.55rem;
+    }
+
+    & .compact-rating-label {
+      position: absolute;
+      bottom: calc(0.57rem + var(--label-lane) * 1.15rem);
+      color: var(--dec-ink);
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 630;
+      font-variant-numeric: tabular-nums;
+    }
+
+  }
+
+  & #results .team .skill {
+    font-size: 0.9rem;
+  }
+
+  & #results .team .total-row .skill {
+    font-size: 1.45rem;
+  }
+
+  &[data-scoreboard-colour="subtle"] #results .team {
+    --score-tint-strength: 5%;
+    --score-direction: to right;
+  }
+
+  &[data-theme="dec-2026-dark"][data-scoreboard-colour="subtle"] #results .team {
+    --score-tint-strength: 4%;
+  }
+
+  &[data-scoreboard-colour="subtle"] #results .team + .team {
+    --score-direction: to left;
+  }
+
+  &[data-scoreboard-style="unified"] #results .teams-container {
+    --score-gutter: clamp(1.05rem, 2.5vw, 1.95rem);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto repeat(5, minmax(2.45rem, auto)) auto;
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--dec-border);
+    border-radius: var(--dec-radius);
+    background: var(--dec-panel);
+
+    & .team {
+      display: grid;
+      grid-row: 1 / span 7;
+      grid-template-rows: subgrid;
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    & .team h2 {
+      padding: 0.8rem var(--dec-space);
+      border-inline-start: 0;
+      background: linear-gradient(95deg, var(--team-tint), var(--dec-panel));
+      font-size: clamp(1rem, 2vw, 1.24rem);
+    }
+
+    & .team + .team h2 {
+      background: linear-gradient(265deg, var(--team-tint), var(--dec-panel));
+      text-align: end;
+    }
+
+    & .team .role-row {
+      position: relative;
+      align-items: center;
+      padding: 0.43rem var(--dec-space);
+      border-bottom: 0;
+      background: transparent;
+    }
+
+    & .team .role-row:nth-child(odd):not(.total-row) {
+      background: var(--dec-chrome);
+    }
+
+    & .team .role-row:not(.total-row) .role-name {
+      position: absolute;
+      z-index: 1;
+      right: 0;
+      transform: translateX(50%);
+      padding: 0.15rem 0.25rem;
+      color: var(--dec-muted);
+      background: var(--dec-raised);
+      border-radius: 3px;
+      font-size: 0.72rem;
+    }
+
+    & .team + .team .role-row:not(.total-row) .role-name {
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    & .team .role-row:not(.total-row) .skill {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.5rem;
+      width: 100%;
+      padding-inline-end: var(--score-gutter);
+      text-align: start;
+    }
+
+    & .team + .team .role-row:not(.total-row) .skill {
+      width: 100%;
+      grid-template-columns: auto minmax(0, 1fr);
+      padding-inline: var(--score-gutter) 0;
+      text-align: end;
+    }
+
+    & .team + .team .score-value {
+      grid-area: 1 / 1;
+      text-align: start;
+    }
+
+    & .score-value {
+      min-width: 3.5ch;
+      text-align: end;
+      color: var(--dec-ink);
+      font-size: clamp(0.75rem, 1.2vw, 1rem);
+      font-weight: 680;
+      white-space: nowrap;
+    }
+
+    & .score-paren {
+      display: none;
+    }
+
+    & .team .total-row {
+      border-top: 1px solid var(--dec-rule);
+      background: var(--team-tint);
+    }
+
+    & .total-row .skill {
+      color: var(--team-accent);
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+  }
+
+  &[data-scoreboard-colour="subtle"] #results .teams-container .team .role-row:not(.total-row) {
+    --score-row: var(--dec-panel);
+    background-image: linear-gradient(var(--score-direction), color-mix(in srgb, var(--team-accent) var(--score-tint-strength), var(--score-row)), var(--score-row) 72%);
+  }
+
+  &[data-scoreboard-colour="subtle"] #results .teams-container .team .role-row:nth-child(odd):not(.total-row) {
+    --score-row: var(--dec-chrome);
+  }
+
+  @media (max-width: 48rem) {
+    &:is([data-workspace-layout="refined"], [data-workspace-layout="studio"], [data-workspace-layout="side"]) #generator-tab {
+      & .player-manager .add-player-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+}

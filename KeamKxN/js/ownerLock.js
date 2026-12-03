@@ -82,20 +82,34 @@ export function setupOwnerLock(dialog, onChange) {
     }
   });
 
+  async function write(rpc, args) {
+    if (!unlocked()) {
+      lock("Owner mode expired. Unlock it to make changes.");
+      throw new Error("Owner mode expired.");
+    }
+    const current = client;
+    const { data, error } = await current.rpc(rpc, args);
+    if (error?.code === "42501" && client === current) lock("Owner mode is no longer authorized.");
+    if (error) throw error;
+    return data;
+  }
+
   return {
     open, lock, unlocked,
-    async save(playerId, nickname) {
-      if (!unlocked()) {
-        lock("Owner mode expired. Unlock it to edit nicknames.");
-        throw new Error("Owner mode expired.");
-      }
-      const current = client;
-      const { data, error } = await current.rpc("save_player_nickname", {
-        target_player: playerId, new_nickname: nickname
+    save(playerId, nickname) {
+      return write("save_player_nickname", { target_player: playerId, new_nickname: nickname });
+    },
+    createPlayer(username, nickname, rating) {
+      return write("create_registered_player", { username, nickname, rating });
+    },
+    setPlayerActivity(playerId, revision, active) {
+      return write("set_player_activity", { target_player: playerId, expected_revision: revision, active });
+    },
+    saveRoleRatingSettings(revision, model) {
+      return write("save_role_rating_settings", {
+        expected_revision: revision, new_fraction: model.fraction, new_penalties: model.penalties,
+        new_weights: model.weights, new_overrides: model.overrides
       });
-      if (error?.code === "42501" && client === current) lock("Owner mode is no longer authorized.");
-      if (error) throw error;
-      return data;
     }
   };
 }

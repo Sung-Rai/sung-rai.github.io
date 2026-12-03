@@ -96,33 +96,61 @@ function validateCompletedGame(game) {
   }
 }
 
-async function upsertPlayers(players) {
-  const playerRows = players.map(player => ({
-    stable_key: getPlayerStableKey(player),
-    display_name: String(player.name).trim()
-  }));
-
-  const uniqueRows = [...new Map(
-    playerRows.map(row => [row.stable_key, row])
-  ).values()];
-
-  const { data, error } = await supabase
-    .from("players")
-    .upsert(uniqueRows, {
-      onConflict: "stable_key"
-    })
-    .select("id, stable_key, display_name");
-
-  if (error) throw error;
-
-  return new Map(data.map(row => [row.stable_key, row]));
+async function resolvePlayerIds(players) {
+  const ids = [...new Set(players.flatMap(player => player.dbPlayerId ? [player.dbPlayerId] : []))];
+  const keys = [...new Set(players.filter(player => !player.dbPlayerId).map(getPlayerStableKey))];
+  const lookup = async (column, values) => {
+    if (!values.length) return new Map();
+    const { data, error } = await supabase.from("players").select("id, stable_key").in(column, values);
+    if (error) throw error;
+    return new Map(data.map(row => [row[column], row.id]));
+  };
+  const [byId, byKey] = await Promise.all([lookup("id", ids), lookup("stable_key", keys)]);
+  return players.map(player => {
+    const match = player.dbPlayerId ? byId.get(player.dbPlayerId) : byKey.get(getPlayerStableKey(player));
+    if (!match) throw new Error(`Register ${player.name} in Players before saving this match.`);
+    return match;
+  });
 }
 
 export async function saveCompletedGame(game) {
   validateCompletedGame(game);
 
   const championIndex = await getChampionIndex();
-  const playerMap = await upsertPlayers(game.players);
+  const playerIds = await resolvePlayerIds(game.players);
+  if (new Set(playerIds).size !== playerIds.length) throw new Error("Each participant must be a different registered player.");
+
+  const gamePlayerRows = game.players.map((player, index) => {
+    return {
+      player_id: playerIds[index],
+      team: player.team,
+      role: player.role,
+      champion: normaliseRequiredChampion(
+        player.champion,
+        championIndex,
+        `${player.name}'s champion`
+      ),
+      kills: cleanNullableNumber(player.kills),
+      deaths: cleanNullableNumber(player.deaths),
+      assists: cleanNullableNumber(player.assists)
+    };
+  });
+
+  const bans = Array.isArray(game.bans) ? game.bans : [];
+
+  const banRows = bans
+  .map((ban, index) => ({
+    team: ["A", "B"].includes(ban.team) ? ban.team : null,
+    champion: normaliseOptionalChampion(
+      ban.champion,
+      championIndex,
+      `ban ${index + 1}`
+    ),
+    ban_order: Number.isFinite(Number(ban.banOrder))
+      ? Number(ban.banOrder)
+      : index + 1
+  }))
+  .filter(row => row.champion);
 
   const { data: insertedGame, error: gameError } = await supabase
     .from("games")
@@ -138,57 +166,16 @@ export async function saveCompletedGame(game) {
 
   if (gameError) throw gameError;
 
-  const gamePlayerRows = game.players.map(player => {
-    const stableKey = getPlayerStableKey(player);
-    const dbPlayer = playerMap.get(stableKey);
-
-    if (!dbPlayer) {
-      throw new Error(`Could not resolve DB player for ${player.name}.`);
-    }
-
-    return {
-      game_id: insertedGame.id,
-      player_id: dbPlayer.id,
-      team: player.team,
-      role: player.role,
-      champion: normaliseRequiredChampion(
-        player.champion,
-        championIndex,
-        `${player.name}'s champion`
-      ),
-      kills: cleanNullableNumber(player.kills),
-      deaths: cleanNullableNumber(player.deaths),
-      assists: cleanNullableNumber(player.assists)
-    };
-  });
-
   const { error: gamePlayersError } = await supabase
     .from("game_players")
-    .insert(gamePlayerRows);
+    .insert(gamePlayerRows.map(row => ({ ...row, game_id: insertedGame.id })));
 
   if (gamePlayersError) throw gamePlayersError;
-
-  const bans = Array.isArray(game.bans) ? game.bans : [];
-
-  const banRows = bans
-  .map((ban, index) => ({
-    game_id: insertedGame.id,
-    team: ["A", "B"].includes(ban.team) ? ban.team : null,
-    champion: normaliseOptionalChampion(
-      ban.champion,
-      championIndex,
-      `ban ${index + 1}`
-    ),
-    ban_order: Number.isFinite(Number(ban.banOrder))
-      ? Number(ban.banOrder)
-      : index + 1
-  }))
-  .filter(row => row.champion);
 
   if (banRows.length > 0) {
     const { error: bansError } = await supabase
       .from("game_bans")
-      .insert(banRows);
+      .insert(banRows.map(row => ({ ...row, game_id: insertedGame.id })));
 
     if (bansError) throw bansError;
   }

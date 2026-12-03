@@ -1,26 +1,21 @@
 import { ROLE_KEYS } from "./teamAlgorithm.js";
 import { searchText } from "./playerPicker.js";
 import { fetchPlayerDirectory, fetchPlayerProfile, savePlayerProfile } from "./playerProfilesApi.js";
-import { setupOwnerLock } from "./ownerLock.js";
+import { PROFICIENCY_LEVELS } from "./roleRatings.js";
 
 const roleNames = { Top: "Top", Jun: "Jungle", Mid: "Mid", Adc: "ADC", Sup: "Support" };
-const proficiencyOptions = [
-  ["", "Unassessed"],
-  ["strongest", "Strongest or equivalent"],
-  ["slightly_weaker", "Slightly weaker"],
-  ["noticeably_weaker", "Noticeably weaker"],
-  ["much_weaker", "Much weaker"],
-  ["cannot_fill", "Cannot comfortably fill"]
-];
 function assessmentSelect(role) {
   const select = document.createElement("select");
   select.name = `${role}-proficiency`;
   select.setAttribute("aria-label", `${roleNames[role]} proficiency`);
-  for (const [value, text] of proficiencyOptions) select.add(new Option(text, value));
+  select.add(new Option("Unassessed", ""));
+  for (const level of PROFICIENCY_LEVELS) {
+    if (level.key) select.add(new Option(level.label, level.key));
+  }
   return select;
 }
 
-export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
+export function setupPlayersTab({ isAdmin, owner, onSaved, onNicknameSaved, onPlayerRegistered }) {
   const tab = document.getElementById("players-tab");
   const directory = tab.querySelector("[data-directory-rows]");
   const directoryStatus = tab.querySelector("[data-directory-status]");
@@ -39,6 +34,11 @@ export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
   const nicknameStatus = tab.querySelector("[data-nickname-status]");
   const nicknameForm = tab.querySelector("[data-nickname-form]");
   const ownerToggle = tab.querySelector("[data-owner-toggle]");
+  const addPlayer = tab.querySelector("[data-add-registered-player]");
+  const registration = tab.querySelector("[data-register-player]");
+  const registrationStatus = tab.querySelector("[data-register-status]");
+  const activity = tab.querySelector("[data-player-activity]");
+  const changeActivity = tab.querySelector("[data-change-activity]");
   const names = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
   let records = [];
@@ -52,10 +52,78 @@ export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
   let saving = false;
   let needsReload = false;
   let savingNickname = false;
+  let savingActivity = false;
 
-  const owner = setupOwnerLock(tab.querySelector(".owner-dialog"), message => {
-    nicknameStatus.textContent = message;
-    renderNickname();
+  function renderManagement() {
+    const editing = isAdmin() && owner.unlocked();
+    addPlayer.hidden = !editing;
+    if (!editing) {
+      registration.hidden = true;
+      registration.reset();
+      addPlayer.setAttribute("aria-expanded", "false");
+    }
+    activity.textContent = profile?.active ? "Active" : "Inactive";
+    changeActivity.hidden = !editing || !profile;
+    changeActivity.disabled = saving || savingActivity || needsReload;
+    changeActivity.textContent = profile?.active ? "Deactivate player" : "Reactivate player";
+  }
+
+  addPlayer.addEventListener("click", () => {
+    if (!isAdmin() || !owner.unlocked()) return;
+    registration.hidden = !registration.hidden;
+    addPlayer.setAttribute("aria-expanded", String(!registration.hidden));
+    if (!registration.hidden) registration.elements.username.focus();
+  });
+  registration.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = registration.querySelector("button");
+    if (!isAdmin() || !owner.unlocked() || button.disabled || !registration.reportValidity()) return;
+    const { username, nickname, rating } = registration.elements;
+    button.disabled = true;
+    try {
+      await owner.createPlayer(username.value.trim(), nickname.value.trim(), rating.valueAsNumber);
+      if (!isAdmin()) return;
+      registration.reset();
+      registrationStatus.textContent = "Player registered.";
+      loadDirectory();
+      onPlayerRegistered();
+    } catch (error) {
+      if (isAdmin() && owner.unlocked()) registrationStatus.textContent = error.code === "23505"
+        ? "That username matches an existing registered player." : "Could not register the player.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  changeActivity.addEventListener("click", async () => {
+    if (!isAdmin() || !owner.unlocked() || !profile || saving || savingActivity || needsReload) return;
+    const target = profile;
+    const active = !target.active;
+    savingActivity = true;
+    submit.disabled = true;
+    renderManagement();
+    try {
+      const revision = await owner.setPlayerActivity(target.id, target.revision, active);
+      if (!isAdmin()) return;
+      const row = records.find(player => player.player_id === target.id);
+      if (row) row.is_active = active;
+      if (profile?.id === target.id) {
+        profile.active = active;
+        profile.revision = revision;
+        profileStatus.textContent = active ? "Player reactivated." : "Player deactivated.";
+      }
+      renderDirectory();
+      onSaved({ ...target, active, revision });
+    } catch (error) {
+      if (profile?.id === target.id && isAdmin()) {
+        needsReload = error.code === "40001";
+        profileReload.hidden = !needsReload;
+        profileStatus.textContent = needsReload ? error.message : "Could not change player status.";
+      }
+    } finally {
+      savingActivity = false;
+      submit.disabled = saving || needsReload || !hasChanges();
+      renderManagement();
+    }
   });
 
   function renderNickname() {
@@ -193,7 +261,7 @@ export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
   function readForm() {
     return {
       rating: form.elements.rating.valueAsNumber,
-      active: form.elements.activity.value === "active",
+      active: profile.active,
       roles: ROLE_KEYS.map(role => ({
         role,
         proficiency: form.elements[`${role}-proficiency`].value || null
@@ -204,7 +272,7 @@ export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
   function hasChanges() {
     if (!profile) return false;
     const draft = readForm();
-    return draft.rating !== profile.rating || draft.active !== profile.active ||
+    return draft.rating !== profile.rating ||
       draft.roles.some((row, i) => row.proficiency !== profile.roles[i].proficiency);
   }
 
@@ -213,7 +281,7 @@ export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
     nameHeading.textContent = next.name;
     renderNickname();
     form.elements.rating.value = next.rating;
-    form.elements.activity.value = next.active ? "active" : "inactive";
+    renderManagement();
     for (const { role, proficiency } of next.roles) {
       form.elements[`${role}-proficiency`].value = proficiency ?? "";
     }
@@ -222,10 +290,11 @@ export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
   }
 
   async function openProfile(id) {
-    if (!isAdmin() || saving || (hasChanges() && !confirm("Discard unsaved profile changes?"))) return;
+    if (!isAdmin() || saving || savingActivity || (hasChanges() && !confirm("Discard unsaved profile changes?"))) return;
     const request = ++profileRequest;
     selectedId = id;
     profile = null;
+    renderManagement();
     nicknameStatus.textContent = "";
     renderNickname();
     needsReload = false;
@@ -275,12 +344,12 @@ export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
   document.querySelector("[data-tab='players']").addEventListener("click", loadDirectory);
 
   form.addEventListener("input", () => {
-    submit.disabled = saving || needsReload || !hasChanges();
+    submit.disabled = saving || savingActivity || needsReload || !hasChanges();
     if (!needsReload && !saving) profileStatus.textContent = "";
   });
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!isAdmin() || !profile || submit.disabled || !form.reportValidity()) return;
+    if (!isAdmin() || !profile || savingActivity || submit.disabled || !form.reportValidity()) return;
     const request = profileRequest;
     const draft = readForm();
     saving = true;
@@ -310,19 +379,27 @@ export function setupPlayersTab({ isAdmin, onSaved, onNicknameSaved }) {
         saving = false;
         for (const control of form.elements) control.disabled = false;
         submit.disabled = needsReload || !hasChanges();
+        renderManagement();
       }
     }
   });
 
   return {
-    lockOwner: owner.lock,
+    ownerChanged(message) {
+      nicknameStatus.textContent = message;
+      renderNickname();
+      renderManagement();
+    },
     reset() {
       directoryRequest += 1;
       profileRequest += 1;
       records = [];
       selectedId = null;
       profile = null;
-      owner.lock();
+      nicknameStatus.textContent = "";
+      registrationStatus.textContent = "";
+      renderNickname();
+      renderManagement();
       saving = false;
       needsReload = false;
       for (const control of form.elements) control.disabled = false;

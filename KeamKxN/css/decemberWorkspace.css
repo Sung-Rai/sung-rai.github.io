@@ -1,0 +1,335 @@
+.numberline-axis,
+.workspace-roster {
+  display: contents;
+}
+
+.workspace-only {
+  display: none;
+}
+
+:root[data-theme^="dec-2026-"] {
+  & .generator-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem 1rem;
+  }
+
+  & .generator-heading h1 {
+    font: inherit;
+  }
+
+  &:is([data-workspace-layout="side"], [data-workspace-layout="wide"], [data-workspace-layout="refined"], [data-workspace-layout="studio"]) #generator-tab {
+    --workspace-inset: clamp(0.8rem, 2vw, 1.55rem);
+    --workspace-rule: var(--dec-border);
+    --workspace-pad: clamp(0.75rem, 1.35vw, 1.25rem);
+
+    & .workspace-only {
+      display: block;
+    }
+
+    & .generator-heading {
+      margin-bottom: 0.8rem;
+    }
+
+    & .form-container {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "setup setup" "roster roster" "line line" "presets generate";
+      gap: 0;
+      overflow: clip;
+      border: 1px solid var(--workspace-rule);
+      border-radius: var(--dec-radius);
+      background: var(--dec-panel);
+    }
+
+    & .form-container .full-bleed {
+      padding: var(--workspace-pad);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    & .form-container :is(.naming-container, .player-manager, .participants-bg) {
+      border-bottom: 1px solid var(--workspace-rule);
+    }
+
+    & .form-container .naming-container {
+      gap: 0 0.65rem;
+      padding-block: 0.55rem;
+      background: var(--dec-chrome);
+    }
+
+    & .naming-container .team-names {
+      gap: 0.65rem;
+    }
+
+    & .naming-container input {
+      min-height: 1.95rem;
+      padding-block: 0.22rem;
+      font-weight: 550;
+    }
+
+    & .player-manager .saved-players-collaper {
+      margin-top: 0.65rem;
+    }
+
+    & .player-picker-header h3 {
+      font-size: 1rem;
+    }
+
+    & #participants-container {
+      display: grid;
+      grid-template-areas: "selected axis";
+      grid-template-columns: minmax(14.5rem, 0.78fr) minmax(0, 2.22fr);
+      gap: var(--workspace-pad);
+      align-items: stretch;
+    }
+
+    & .workspace-roster {
+      grid-area: selected;
+      display: block;
+      min-width: 0;
+    }
+
+    & .workspace-roster-heading {
+      margin-bottom: 0.55rem;
+      font-size: 1rem;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+    }
+
+    & .workspace-roster:has(.participant-row) .workspace-empty,
+    & .workspace-roster:not(:has(.participant-row)) .participants-list {
+      display: none;
+    }
+
+    & .workspace-empty,
+    & .numberline-instructions {
+      color: var(--dec-muted);
+      font-size: 0.8125rem;
+    }
+
+    & .participants-list {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.25rem;
+      margin: 0;
+    }
+
+    & .participant-row {
+      min-width: 0;
+      min-height: 2.2rem;
+      padding: 0.14rem 0.3rem 0.14rem 0.15rem;
+      border-color: var(--workspace-rule);
+      background: var(--dec-chrome);
+    }
+
+    & .participant-row:is(:focus-within, :hover) {
+      border-color: var(--dec-accent);
+      background: var(--dec-highlight);
+    }
+
+    & .participant-row span {
+      display: none;
+    }
+
+    & .workspace-rating {
+      width: 3.25rem;
+      min-height: 1.7rem;
+      padding-inline: 0.25rem;
+      border-color: var(--dec-control-edge);
+      color: var(--dec-accent);
+      text-align: end;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      appearance: textfield;
+    }
+
+    & .workspace-rating::-webkit-inner-spin-button {
+      appearance: none;
+    }
+
+    & .numberline-axis {
+      grid-area: axis;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 12.5rem;
+      padding: var(--workspace-pad);
+      border: 1px solid var(--workspace-rule);
+      border-radius: var(--dec-radius);
+      background: var(--dec-raised);
+    }
+
+    & .numberline-heading {
+      font-size: 1.05rem;
+    }
+
+    & .numberline-instructions {
+      margin-top: 0.2rem;
+    }
+
+    & #participants-container .shared-line {
+      height: 3px;
+      margin: auto var(--workspace-inset) 0;
+      background: var(--dec-track);
+    }
+
+    & .shared-line::before {
+      position: absolute;
+      inset: 100% 0 auto;
+      height: 6px;
+      background: repeating-linear-gradient(to right, var(--dec-track) 0 1px, transparent 1px 5%);
+      content: "";
+    }
+
+    & .numberline-scale {
+      margin: 0 var(--workspace-inset) auto;
+      padding-top: 0.65rem;
+      font-size: 0.8125rem;
+    }
+
+    & .numberline-scale span::before {
+      top: -0.68rem;
+      height: 0.52rem;
+    }
+
+    & .participant-dot {
+      border-color: var(--dec-raised);
+      width: 18px;
+      height: 18px;
+    }
+
+    & .form-container .presets-manager {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 0.4rem;
+    }
+
+    & .presets-manager #toggle-presets-btn {
+      width: auto;
+    }
+
+    & .form-container .form-actions-bg {
+      justify-content: flex-end;
+      align-content: flex-start;
+      align-items: center;
+      grid-row: 4;
+      gap: 0.35rem 0.7rem;
+    }
+
+    & .form-actions {
+      flex-wrap: wrap;
+    }
+
+    & .form-actions button[type="submit"] {
+      min-height: 2.35rem;
+      font-weight: 700;
+    }
+
+    & .generator-credit {
+      width: 100%;
+      text-align: end;
+    }
+
+    & .generated-team-board {
+      align-items: stretch;
+    }
+
+    & .generated-team-board > .role-rating-view {
+      align-self: flex-end;
+      margin: 0;
+    }
+
+    & .team {
+      border-color: var(--workspace-rule);
+      background: var(--dec-panel);
+    }
+
+    & .team h2 {
+      border-left: 2px solid var(--team-accent);
+      background: linear-gradient(105deg, var(--team-tint), var(--dec-panel));
+      font-size: 1.15rem;
+    }
+
+    & .team .role-row:not(.total-row) .role-name {
+      font-weight: 550;
+    }
+
+    & .team .role-row:not(.total-row) .skill {
+      font-weight: 550;
+    }
+
+    & .team .role-row small {
+      color: var(--dec-muted);
+    }
+
+    & .team .total-row {
+      border-top: 1px solid var(--workspace-rule);
+      background: var(--team-tint);
+    }
+
+    & .team .total-row .skill {
+      font-size: 1.35rem;
+      letter-spacing: -0.025em;
+    }
+  }
+
+  &:is([data-workspace-layout="wide"], [data-workspace-layout="refined"], [data-workspace-layout="studio"]) #generator-tab {
+    & #participants-container {
+      grid-template-areas: "selected" "axis";
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    & .participants-list {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    }
+
+    & .numberline-axis {
+      min-height: 10.75rem;
+    }
+  }
+
+  @media (max-width: 48rem) {
+    &:is([data-workspace-layout="side"], [data-workspace-layout="wide"], [data-workspace-layout="refined"], [data-workspace-layout="studio"]) #generator-tab {
+      & .form-container {
+        grid-template-areas: "setup" "roster" "line" "presets" "generate";
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      & #participants-container {
+        grid-template-areas: "selected" "axis";
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      & .participants-list {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+      }
+
+      & .numberline-axis {
+        min-height: 9rem;
+      }
+
+      & .form-container .form-actions-bg {
+        grid-row: auto;
+        justify-content: flex-start;
+        border-top: 1px solid var(--workspace-rule);
+      }
+
+      & .generator-credit {
+        text-align: start;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:is([data-workspace-layout="side"], [data-workspace-layout="wide"], [data-workspace-layout="refined"], [data-workspace-layout="studio"]) #generator-tab {
+      & .participant-row,
+      & .workspace-rating {
+        transition: border-color 120ms, background-color 120ms;
+      }
+    }
+  }
+}

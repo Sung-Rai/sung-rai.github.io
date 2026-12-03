@@ -18,6 +18,17 @@ export async function fetchPlayerActivity() {
   return new Map(rows.map(row => [row.player_id, row.is_active]));
 }
 
+export async function fetchRoleAssessments() {
+  const rows = await fetchPages(() => supabase.from("player_role_profiles")
+    .select("player_id,role,proficiency").order("player_id").order("role"));
+  const byPlayer = new Map();
+  for (const row of rows) {
+    if (!byPlayer.has(row.player_id)) byPlayer.set(row.player_id, new Map());
+    byPlayer.get(row.player_id).set(row.role, row.proficiency);
+  }
+  return byPlayer;
+}
+
 export async function fetchPlayerDirectory() {
   const [directory, nicknames] = await Promise.all([
     fetchPages(() => supabase.rpc("get_player_directory").order("player_id")),
