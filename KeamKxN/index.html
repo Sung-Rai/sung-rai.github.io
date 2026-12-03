@@ -15,10 +15,15 @@
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/playerPicker.css">
     <link rel="stylesheet" href="css/players.css">
+    <link rel="stylesheet" href="css/roleRatingPreview.css">
+    <link rel="stylesheet" href="css/decemberTheme.css">
+    <link rel="stylesheet" href="css/decemberWorkspace.css">
+    <link rel="stylesheet" href="css/decemberCraft.css">
     <script type="module" src="js/script.js"></script>
 
 </head>
 <body>
+  <header class="site-header">
     <nav class="navbar">
         <div class="nav-logo">KeamKxN</div>
         <ul class="nav-links">
@@ -26,7 +31,49 @@
                 <select id="site-theme" aria-label="Site theme">
                     <option value="original">Blue-grey</option>
                     <option value="dark">Dark</option>
+                    <option value="dec-2026-light">Dec 2026 Light</option>
+                    <option value="dec-2026-dark">Dec 2026 Dark</option>
                 </select>
+            </li>
+            <li class="dec-only">
+                <details class="appearance-menu">
+                    <summary>Appearance</summary>
+                    <div class="appearance-options">
+                        <label>Accent
+                            <select id="dec-accent">
+                                <option value="teal">Teal</option>
+                                <option value="cobalt">Cobalt</option>
+                            </select>
+                        </label>
+                        <label>Workspace
+                            <select id="workspace-layout">
+                                <option value="current">Current December</option>
+                                <option value="side">Unified — Side-by-side</option>
+                                <option value="wide">Unified — Full-width</option>
+                                <option value="refined">Refined Workspace</option>
+                                <option value="studio">Studio</option>
+                            </select>
+                        </label>
+                        <label>Team presentation
+                            <select id="scoreboard-style">
+                                <option value="separate">Separate boards</option>
+                                <option value="unified">Unified scoreboard</option>
+                            </select>
+                        </label>
+                        <label>Team colour
+                            <select id="scoreboard-colour">
+                                <option value="header">Header only</option>
+                                <option value="subtle">Subtle tint</option>
+                            </select>
+                        </label>
+                        <label>Numberline
+                            <select id="numberline-style">
+                                <option value="current">Current</option>
+                                <option value="compact">Compact</option>
+                            </select>
+                        </label>
+                    </div>
+                </details>
             </li>
             <li><a href="../index.html">Back</a></li>
         </ul>
@@ -54,8 +101,12 @@
             Add Game
         </button>
     </nav>
+  </header>
 
 <section id="generator-tab" class="tab-panel active">
+    <div class="generator-heading">
+        <h1 class="dec-only">Team Generator</h1>
+    </div>
 
     <section class="form-wrapper">
         <form class="form-container">  
@@ -125,12 +176,22 @@
 
             <div class="participants-bg full-bleed">
                 <div id="participants-container">
-                    <div class="shared-line">
-                        <!-- participant generated here -->
+                    <div class="numberline-axis">
+                        <h2 class="dec-only numberline-heading">Rating numberline</h2>
+                        <p class="workspace-only numberline-instructions">Drag a marker or edit a lobby rating in the roster.</p>
+                        <div class="shared-line">
+                            <!-- participant generated here -->
+                        </div>
+                        <div class="dec-only numberline-scale" aria-hidden="true">
+                            <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+                        </div>
                     </div>
-
-                    <div class="participants-list">
-                        <!-- names + values generated here -->
+                    <div class="workspace-roster">
+                        <h2 class="workspace-only workspace-roster-heading">Selected players</h2>
+                        <p class="workspace-only workspace-empty">Add players to set their lobby ratings.</p>
+                        <div class="participants-list">
+                            <!-- names + values generated here -->
+                        </div>
                     </div>
                 </div>
             </div>
@@ -146,10 +207,11 @@
 
             <div class="form-actions-bg full-bleed">
                 <div class="form-actions">
-                    <select class="selector" id="topNSelect">
+                    <select class="selector" id="topNSelect" aria-label="Generation mode">
+                        <option value="role-aware" selected>Role-aware</option>
                         <option value="1">Optimal</option>
                         <option value="64">Consistent</option>
-                        <option value="128" selected>Fair</option>
+                        <option value="128">Fair</option>
                         <option value="192">Wild</option>
                         <option value="256">Chaos</option>
                     </select>
@@ -162,17 +224,95 @@
     </section>
 
 
-    <div id="results" class="results hidden">
-  <!-- results generated here -->
-</div>
+    <div id="results" class="results hidden"></div>
+    <details class="role-rating-preview" id="role-rating-preview">
+        <summary>
+            <span class="role-preview-heading">Role Rating Settings</span>
+            <span class="role-owner-indicator" data-role-owner-indicator>Owner locked</span>
+        </summary>
+        <div class="role-preview-tools">
+            <button type="button" class="selector" data-preview-owner hidden>Unlock Owner</button>
+            <span data-role-owner-hint>Unlock Owner mode to view and edit role ratings.</span>
+            <span data-preview-owner-status role="status"></span>
+        </div>
+        <div data-role-diagnostics hidden>
+            <p data-model-status role="status" hidden></p>
+            <fieldset data-role-parameters hidden>
+                <legend>Model parameters</legend>
+                <label class="role-threshold">Threshold fraction
+                    <input name="fraction" type="number" min="0.5" max="1" step="any" required>
+                </label>
+                <fieldset>
+                    <legend>Proficiency penalties</legend>
+                    <div class="role-parameter-grid" data-default-penalties></div>
+                </fieldset>
+                <fieldset>
+                    <legend>Role importance</legend>
+                    <div class="role-parameter-grid role-weight-grid" data-role-weights></div>
+                </fieldset>
+            </fieldset>
+            <p data-lobby-summary role="status"></p>
+            <div data-role-output hidden>
+                <details class="role-rating-matrix">
+                    <summary>Rating matrix</summary>
+                    <div class="role-rating-view" role="group" aria-label="Role matrix view">
+                        <button type="button" data-role-view="ratings" aria-pressed="false">Ratings</button>
+                        <button type="button" data-role-view="changes" aria-pressed="false">Changes</button>
+                        <button type="button" data-role-view="both" aria-pressed="true">Both</button>
+                    </div>
+                    <p class="role-rating-scroll-hint">Scroll for all roles.</p>
+                    <div class="role-rating-scroll" tabindex="0" aria-label="Role rating table">
+                        <table data-role-view="both">
+                            <thead><tr>
+                                <th scope="col">Player</th><th scope="col">Numberline</th>
+                                <th scope="col">Top</th><th scope="col">Jungle</th><th scope="col">Mid</th>
+                                <th scope="col">ADC</th><th scope="col">Support</th>
+                            </tr></thead>
+                            <tbody data-role-rows></tbody>
+                        </table>
+                    </div>
+                </details>
+                <details class="role-rating-inspector">
+                    <summary>Inspect a calculation</summary>
+                    <div class="role-preview-tools">
+                        <label>Player <select data-inspect-player></select></label>
+                        <label>Role <select data-inspect-role></select></label>
+                        <label data-role-override hidden>Penalty override
+                            <input type="number" min="0" max="1" step="any" placeholder="Default">
+                        </label>
+                    </div>
+                    <p data-calculation></p>
+                </details>
+            </div>
+            <div class="role-preview-tools role-settings-actions">
+                <button type="button" class="selector" data-save-parameters disabled>Save settings</button>
+                <button type="button" class="selector" data-reset-parameters>Reset to defaults</button>
+                <button type="button" class="selector" data-reload-parameters>Reload settings</button>
+            </div>
+        </div>
+    </details>
 
 </section>
 
 <section id="players-tab" class="tab-panel" data-admin-only hidden aria-labelledby="players-title">
   <div class="players-page">
-    <h2 id="players-title">Players</h2>
+    <div class="players-page-header">
+      <h2 id="players-title">Players</h2>
+      <div class="players-toolbar players-management">
+        <button type="button" data-owner-toggle>Unlock Owner</button>
+        <button type="button" data-add-registered-player aria-expanded="false" hidden>Add registered player</button>
+      </div>
+    </div>
+    <form class="player-registration" data-register-player hidden>
+      <label>Original username <input name="username" maxlength="64" required></label>
+      <label>Nickname <input name="nickname" maxlength="64"></label>
+      <label>Initial baseline <input name="rating" type="number" min="0" max="100" step="1" value="50" required></label>
+      <button type="submit">Register player</button>
+    </form>
+    <p data-register-status role="status"></p>
     <div class="players-layout">
       <section class="players-directory" aria-label="Player directory">
+        <h3 class="dec-only">Player directory</h3>
         <div class="players-toolbar">
           <input type="search" data-directory-search aria-label="Search player directory" placeholder="Search players">
           <div role="group" aria-label="Player activity">
@@ -203,7 +343,6 @@
         <button type="button" data-reload-profile hidden>Reload profile</button>
         <div class="player-nickname" data-nickname-panel hidden>
           <p data-nickname-label></p>
-          <button type="button" data-owner-toggle>Unlock Owner</button>
           <form data-nickname-form hidden>
             <label>Nickname <input name="nickname" maxlength="64" autocomplete="off"></label>
             <button type="submit">Save nickname</button>
@@ -213,12 +352,8 @@
         <form data-player-profile hidden>
           <div class="player-profile-basics">
             <label>Base rating <input name="rating" type="number" min="0" max="100" step="1" required></label>
-            <label>Status
-              <select name="activity" aria-label="Status">
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </label>
+            <span data-player-activity></span>
+            <button type="button" data-change-activity hidden>Deactivate player</button>
           </div>
           <fieldset class="player-assessments">
             <legend>Role proficiency relative to this player’s strongest role</legend>
@@ -231,17 +366,6 @@
         </form>
       </section>
     </div>
-    <dialog class="owner-dialog" aria-labelledby="owner-dialog-title">
-      <form data-owner-form>
-        <h3 id="owner-dialog-title">Unlock Owner</h3>
-        <label>Owner password <input name="password" type="password" autocomplete="off" required></label>
-        <p data-owner-status role="status"></p>
-        <div class="player-profile-actions">
-          <button type="button" data-owner-cancel>Cancel</button>
-          <button type="submit" class="player-profile-save">Unlock</button>
-        </div>
-      </form>
-    </dialog>
   </div>
 </section>
 
@@ -299,5 +423,16 @@
   </div>
 </section>
 
+<dialog class="owner-dialog players-page" aria-labelledby="owner-dialog-title">
+  <form data-owner-form>
+    <h3 id="owner-dialog-title">Unlock Owner</h3>
+    <label>Owner password <input name="password" type="password" autocomplete="off" required></label>
+    <p data-owner-status role="status"></p>
+    <div class="player-profile-actions">
+      <button type="button" data-owner-cancel>Cancel</button>
+      <button type="submit" class="player-profile-save">Unlock</button>
+    </div>
+  </form>
+</dialog>
 </body>
 </html>

@@ -2,6 +2,11 @@
   color-scheme: light;
 }
 
+:root,
+body {
+  background: var(--blue-color-1-soft);
+}
+
 #site-theme {
   min-height: 2rem;
   padding: 0.25rem 0.45rem;
@@ -63,7 +68,6 @@
 }
 
 :root[data-theme="dark"] body {
-  background: var(--page-bg);
   color: var(--dark-color-1);
 }
 

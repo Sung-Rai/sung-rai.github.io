@@ -235,10 +235,6 @@
     margin-bottom: 5rem;
 }
 
-:root:has(#generator-tab.active > #results.hidden) {
-    background-color: var(--dark-color-1-soft);
-}
-
 .form-actions-bg {
     background-color: var(--dark-color-1-soft);
     padding: var(--space-3xl) 0 var(--space-md);
@@ -687,10 +683,12 @@ button:hover {
 .stats-section {
   width: min(1200px, 95%);
   margin: 2rem auto;
-  background: var(--light-color-1);
   color: var(--dark-color-1);
-  border-radius: 8px;
   padding: 1.5rem;
+}
+
+:is(.stats-section, .manual-game-page) .muted {
+  color: var(--dark-color-4);
 }
 
 .stats-section h2,
@@ -1471,10 +1469,8 @@ body {
   margin: 0 auto;
   padding: var(--space-xl);
 
-  background: var(--card-bg);
-  border: 1px solid var(--border-color-2);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-card);
+  border: 1px solid var(--picker-tile-border);
+  border-radius: var(--radius-md);
 }
 
 .manual-game-meta {
@@ -1526,9 +1522,9 @@ body {
   min-width: 0;
   padding: var(--space-lg);
 
-  border: 1px solid var(--border-color-2);
-  border-radius: var(--radius-xl);
-  background: var(--card-bg-soft);
+  border: 1px solid var(--picker-tile-border);
+  border-radius: var(--radius-md);
+  background: var(--picker-tile-surface);
 }
 
 .manual-game-team h3 {
@@ -1599,7 +1595,7 @@ body {
   gap: var(--space-md);
 }
 
-.manual-game-card button[type="submit"] {
+.manual-game-card [data-manual-submit] {
   padding: 0.7rem 1.1rem;
   border: 0;
   border-radius: var(--button-radius);
@@ -1614,11 +1610,11 @@ body {
     opacity var(--transition-fast);
 }
 
-.manual-game-card button[type="submit"]:hover {
+.manual-game-card [data-manual-submit]:hover {
   background: var(--button-primary-bg-hover);
 }
 
-.manual-game-card button[type="submit"]:disabled {
+.manual-game-card [data-manual-submit]:disabled {
   background: var(--button-primary-bg-disabled);
   opacity: 0.65;
   cursor: not-allowed;

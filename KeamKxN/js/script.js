@@ -1,7 +1,12 @@
 import { ROLE_KEYS, generateOptimalTeams } from './teamAlgorithm.js';
+import { generateRoleAwareTeams } from "./roleAwareAlgorithm.js";
+import { renderCompactLabels } from "./numberlineLabels.js";
+import { setupNumberlineFeedback } from "./numberlineFeedback.js";
 import { ROSTER_LIMIT, setupPlayerPicker } from "./playerPicker.js";
-import { fetchPlayerActivity } from "./playerProfilesApi.js";
+import { fetchPlayerActivity, fetchRoleAssessments } from "./playerProfilesApi.js";
 import { setupPlayersTab } from "./playersTab.js";
+import { setupOwnerLock } from "./ownerLock.js";
+import { setupRoleRatingPreview } from "./roleRatingPreview.js";
 import { saveCompletedGame, fetchPlayers } from "./statsApi.js";
 import { setupStatsTab, refreshStats } from "./statsTab.js";
 import { setupGameImport } from "./importGames.js";
@@ -27,6 +32,7 @@ const participants = [];
 
 const line = document.querySelector(".shared-line");
 const list = document.querySelector(".participants-list");
+const numberlineFeedback = setupNumberlineFeedback(line);
 
 function setAdminUiEnabled(enabled) {
   document.querySelectorAll("[data-admin-only]").forEach((element) => {
@@ -119,7 +125,7 @@ document.getElementById("logout-btn")?.addEventListener("click", async () => {
 });
 
 supabase.auth.onAuthStateChange(event => {
-  if (event === "SIGNED_OUT") playersTab.lockOwner();
+  if (event === "SIGNED_OUT") ownerLock.lock();
   refreshAuthState();
 });
 
@@ -212,6 +218,8 @@ document.getElementById("savePlayerBtn").addEventListener("click", () => {
 
 let databasePlayers = [];
 let playerActivity = null;
+let roleAssessments = null;
+let assessmentLoadRequest = 0;
 let playerLoadState = "loading";
 let playerLoadRequest = 0;
 const playerPicker = setupPlayerPicker(document.getElementById("player-picker"), {
@@ -322,6 +330,29 @@ function addDatabasePlayerToNumberline(dbPlayer) {
 
 function updatePlayerPicker() {
   playerPicker.update(databasePlayers, participants, adminMode, playerActivity, playerLoadState);
+  updateRolePreview();
+  numberlineFeedback.refresh();
+}
+
+function updateRolePreview() {
+  rolePreview.update(participants.map(rolePreviewPlayer), roleAssessments, adminMode);
+}
+
+function rolePreviewPlayer(player) {
+  return {
+    key: player.dbPlayerId ? `db:${player.dbPlayerId}` : `local:${player.id}`,
+    dbId: player.dbPlayerId ?? null,
+    name: (!player.nameEdited && getDatabasePlayerById(player.dbPlayerId)?.nickname) || player.name,
+    baseline: player.value == null || player.value === "" ? NaN : Number(player.value)
+  };
+}
+
+async function loadRoleAssessments() {
+  const request = ++assessmentLoadRequest;
+  const assessments = await fetchRoleAssessments().catch(() => null);
+  if (!adminMode || request !== assessmentLoadRequest) return;
+  roleAssessments = assessments;
+  updateRolePreview();
 }
 
 async function loadDatabasePlayers() {
@@ -330,6 +361,7 @@ async function loadDatabasePlayers() {
   const request = ++playerLoadRequest;
   playerLoadState = "loading";
   updatePlayerPicker();
+  loadRoleAssessments();
   const [registry, activity] = await Promise.allSettled([fetchPlayers(), fetchPlayerActivity()]);
   if (!adminMode || request !== playerLoadRequest) return;
 
@@ -345,17 +377,15 @@ async function loadDatabasePlayers() {
 }
 
 function clearAdminGeneratedUi() {
+  ownerLock.lock();
   playerLoadRequest += 1;
+  assessmentLoadRequest += 1;
   playerLoadState = "loading";
   playerActivity = null;
+  roleAssessments = null;
   databasePlayers = [];
   playerPicker.reset();
   playersTab.reset();
-
-  // Remove post-game submit panels generated while admin was logged in.
-  document.querySelectorAll(".post-game-panel").forEach(panel => {
-    panel.remove();
-  });
 
   // Remove database-selected players from the numberline.
   for (let index = participants.length - 1; index >= 0; index -= 1) {
@@ -415,6 +445,7 @@ function refreshSlider() {
   list.innerHTML = "";
 
   participants.forEach(createParticipant);
+  scheduleCompactLabels();
   updatePlayerPicker();
 }
 
@@ -463,9 +494,10 @@ document.addEventListener("click", e => {
 
 // ----------------- Participant numberline -----------------
 
-function enableDrag(dot, participant) {
+function enableDrag(dot, setRating) {
   dot.addEventListener("pointerdown", e => {
     dot.setPointerCapture(e.pointerId);
+    numberlineFeedback.startDrag(dot);
     const rect = line.getBoundingClientRect();
 
     function move(e) {
@@ -474,15 +506,12 @@ function enableDrag(dot, participant) {
 
       dot.style.left = `${x}px`;
 
-      const value = Math.round((x / rect.width) * 100);
-      participant.value = value;
-
-      const el = document.getElementById(`value-${participant.id}`);
-      if (el) el.textContent = value;
+      setRating(Math.round((x / rect.width) * 100));
     }
 
     function up(e) {
       if (dot.hasPointerCapture(e.pointerId)) dot.releasePointerCapture(e.pointerId);
+      numberlineFeedback.endDrag(e);
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerup", up);
       document.removeEventListener("pointercancel", up);
@@ -518,7 +547,44 @@ window.addEventListener("load", () => {
   renderSavedPlayers();
 });
 
-window.addEventListener("resize", repositionAllDots); // Helps with when resizing window
+let compactFrame = 0;
+function scheduleCompactLabels() {
+  if (compactFrame) return;
+  compactFrame = requestAnimationFrame(() => {
+    compactFrame = 0;
+    const { theme, numberlineStyle } = document.documentElement.dataset;
+    if (theme.startsWith("dec-2026-") && numberlineStyle === "compact") {
+      renderCompactLabels(line, participants.map(player => player.value));
+    }
+  });
+}
+
+const lineResizeObserver = new ResizeObserver(() => {
+  repositionAllDots();
+  scheduleCompactLabels();
+});
+lineResizeObserver.observe(line);
+for (const id of ["site-theme", "numberline-style", "workspace-layout"]) {
+  document.getElementById(id).addEventListener("change", () => {
+    scheduleCompactLabels();
+    numberlineFeedback.refresh();
+  });
+}
+document.getElementById("site-theme").addEventListener("change", event => {
+  for (const dot of line.querySelectorAll(".participant-dot")) configureMarker(dot, event.target.value);
+});
+
+function configureMarker(dot, theme) {
+  const enabled = theme.startsWith("dec-2026-");
+  for (const [key, value] of [
+    ["tabindex", "0"], ["role", "slider"], ["aria-valuemin", "0"], ["aria-valuemax", "100"],
+    ["aria-valuenow", dot.dataset.rating], ["aria-label", `Lobby rating for ${dot.dataset.name}`]
+  ]) {
+    if (enabled) dot.setAttribute(key, value);
+    else dot.removeAttribute(key);
+  }
+}
+
 function positionDot(dot, value) {
   const rect = line.getBoundingClientRect();
   const x = (value / 100) * rect.width;
@@ -533,12 +599,15 @@ function createParticipant(p) {
   dot.className = "participant-dot";
   dot.dataset.id = p.id;
   dot.dataset.name = label;
-  dot.style.backgroundColor = p.color || "#3b82f6";
+  dot.dataset.numberlineKey = p.dbPlayerId ? `player-${p.dbPlayerId}` : `participant-${p.id}`;
+  dot.style.setProperty("--marker-colour", p.color || "#3b82f6");
+  dot.style.backgroundColor = "var(--marker-colour)";
   line.appendChild(dot);
 
   // Create row container
   const row = document.createElement("div");
   row.className = "participant-row";
+  row.dataset.numberlineKey = dot.dataset.numberlineKey;
 
   // Name input
   const nameInput = document.createElement("input");
@@ -567,7 +636,8 @@ function createParticipant(p) {
 
   colorInput.addEventListener("input", (e) => {
     p.color = e.target.value;
-    dot.style.backgroundColor = p.color;
+    dot.style.setProperty("--marker-colour", p.color);
+    numberlineFeedback.refresh();
   });
 
   // Value display
@@ -575,6 +645,65 @@ function createParticipant(p) {
   valueSpan.id = `value-${p.id}`;
   valueSpan.textContent = p.value;
   row.appendChild(valueSpan);
+
+  const ratingInput = document.createElement("input");
+  ratingInput.className = "workspace-only workspace-rating";
+  ratingInput.type = "number";
+  ratingInput.min = "0";
+  ratingInput.max = "100";
+  ratingInput.step = "1";
+  ratingInput.setAttribute("aria-label", `Lobby rating for ${label}`);
+  row.appendChild(ratingInput);
+
+  function reflectRating() {
+    valueSpan.textContent = p.value;
+    ratingInput.value = p.value;
+    dot.dataset.rating = p.value;
+    if (dot.hasAttribute("role")) dot.setAttribute("aria-valuenow", p.value);
+  }
+
+  function setRating(value) {
+    p.value = value;
+    reflectRating();
+    scheduleCompactLabels();
+    updateRolePreview();
+    numberlineFeedback.refresh();
+  }
+
+  ratingInput.addEventListener("input", () => {
+    if (ratingInput.value === "" || !ratingInput.validity.valid) return;
+    setRating(ratingInput.valueAsNumber);
+    positionDot(dot, p.value);
+    updatePlayerPicker();
+  });
+  ratingInput.addEventListener("blur", reflectRating);
+  ratingInput.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      reflectRating();
+    }
+  });
+  nameInput.addEventListener("input", () => {
+    const ratingLabel = `Lobby rating for ${nameInput.value}`;
+    ratingInput.setAttribute("aria-label", ratingLabel);
+    if (dot.hasAttribute("role")) dot.setAttribute("aria-label", ratingLabel);
+  });
+
+  dot.addEventListener("keydown", event => {
+    if (!dot.hasAttribute("role")) return;
+    const updates = {
+      ArrowLeft: p.value - 1, ArrowDown: p.value - 1, ArrowRight: p.value + 1,
+      ArrowUp: p.value + 1, Home: 0, End: 100
+    };
+    if (!Object.hasOwn(updates, event.key)) return;
+    event.preventDefault();
+    numberlineFeedback.keyboardFocus(dot);
+    setRating(Math.min(100, Math.max(0, updates[event.key])));
+    positionDot(dot, p.value);
+    updatePlayerPicker();
+  });
+  reflectRating();
+  configureMarker(dot, document.documentElement.dataset.theme);
 
   list.appendChild(row);
 
@@ -588,14 +717,14 @@ function createParticipant(p) {
 
   // Position dot and enable dragging
   positionDot(dot, p.value);
-  enableDrag(dot, p);
+  enableDrag(dot, setRating);
 
   return dot;
 }
 
 // -------------------- Team Display --------------------
 
-function displayTeams(players, solution) {
+function displayTeams(players, solution, adjustedRatings = null) {
   const resultsEl = document.getElementById("results");
 
   resultsEl.innerHTML = "";
@@ -604,61 +733,73 @@ function displayTeams(players, solution) {
   const teamAName = document.getElementById("teamAName")?.value || "Team A";
   const teamBName = document.getElementById("teamBName")?.value || "Team B";
 
-  const teamA = document.createElement("div");
-  teamA.className = "team";
-
-  const teamB = document.createElement("div");
-  teamB.className = "team";
-
-  teamA.innerHTML = `<h2>${escapeHtml(teamAName)}</h2>`;
-  teamB.innerHTML = `<h2>${escapeHtml(teamBName)}</h2>`;
-
-  let totalA = 0;
-  let totalB = 0;
-
-  for (const role of ROLE_KEYS) {
-    const aPlayer = solution.find(p => p.team === "A" && p.role === role);
-    const bPlayer = solution.find(p => p.team === "B" && p.role === role);
-
-    const aName = generatedPlayerLabel(players[aPlayer.playerIndex]);
-    const bName = generatedPlayerLabel(players[bPlayer.playerIndex]);
-
-    const aRating = Math.round(players[aPlayer.playerIndex].ratings?.[role] ?? 0);
-    const bRating = Math.round(players[bPlayer.playerIndex].ratings?.[role] ?? 0);
-
-    totalA += aRating;
-    totalB += bRating;
-
-    const aRow = document.createElement("div");
-    aRow.className = "role-row";
-    aRow.innerHTML = `<span class="role-name">${role}</span><span class="skill">${aName} (${aRating})</span>`;
-    teamA.appendChild(aRow);
-
-    const bRow = document.createElement("div");
-    bRow.className = "role-row";
-    bRow.innerHTML = `<span class="role-name">${role}</span><span class="skill">${bName} (${bRating})</span>`;
-    teamB.appendChild(bRow);
-  }
-
-  const totalARow = document.createElement("div");
-  totalARow.className = "role-row total-row";
-  totalARow.innerHTML = `<span class="role-name">Total</span><span class="skill">${totalA}</span>`;
-  teamA.appendChild(totalARow);
-
-  const totalBRow = document.createElement("div");
-  totalBRow.className = "role-row total-row";
-  totalBRow.innerHTML = `<span class="role-name">Total</span><span class="skill">${totalB}</span>`;
-  teamB.appendChild(totalBRow);
-
   const container = document.createElement("div");
   container.className = "teams-container";
-  container.appendChild(teamA);
-  container.appendChild(teamB);
+  const teams = [["A", teamAName], ["B", teamBName]].map(([team, name]) => {
+    const card = document.createElement("div");
+    card.className = "team";
+    card.innerHTML = `<h2>${escapeHtml(name)}</h2>`;
+    const rows = ROLE_KEYS.map(role => {
+      const entry = solution.find(item => item.team === team && item.role === role);
+      const player = players[entry.playerIndex];
+      const row = document.createElement("div");
+      row.className = "role-row";
+      row.innerHTML = `<span class="role-name">${role}</span><span class="skill"><span class="score-player">${generatedPlayerLabel(player)}</span><span class="score-value"><span class="score-paren"> (</span><span class="score-number"></span><span class="score-paren">)</span></span></span>`;
+      const value = document.createTextNode("");
+      row.querySelector(".score-number").append(value);
+      card.append(row);
+      return {
+        value,
+        base: Math.round(player.ratings?.[role] ?? 0),
+        adjusted: adjustedRatings?.[entry.playerIndex]
+      };
+    });
+    const totalRow = document.createElement("div");
+    totalRow.className = "role-row total-row";
+    totalRow.innerHTML = '<span class="role-name">Total</span><span class="skill"></span>';
+    card.append(totalRow);
+    container.append(card);
+    return { rows, total: totalRow.querySelector(".skill") };
+  });
+  const adjustedFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
-  resultsEl.appendChild(container);
-  if (adminMode) {
-    resultsEl.appendChild(createPostGameForm(players, solution, teamAName, teamBName));
+  function showRatings(adjusted) {
+    const format = adjusted ? adjustedFormat.format : String;
+    for (const { rows, total } of teams) {
+      const values = rows.map(row => {
+        const rating = adjusted ? row.adjusted : row.base;
+        row.value.data = format(rating);
+        return rating;
+      });
+      total.textContent = format(values.reduce((subtotal, rating) => subtotal + rating, 0));
+    }
   }
+
+  if (adjustedRatings) {
+    const board = document.createElement("div");
+    board.className = "generated-team-board";
+    board.innerHTML = `
+      <div class="role-rating-view" role="group" aria-label="Team board ratings">
+        <button type="button" aria-pressed="false">Base</button>
+        <button type="button" aria-pressed="true">Adjusted</button>
+      </div>
+    `;
+    const [baseButton, adjustedButton] = board.querySelectorAll("button");
+    for (const [button, adjusted] of [[baseButton, false], [adjustedButton, true]]) {
+      button.addEventListener("click", () => {
+        baseButton.setAttribute("aria-pressed", String(!adjusted));
+        adjustedButton.setAttribute("aria-pressed", String(adjusted));
+        showRatings(adjusted);
+      });
+    }
+    showRatings(true);
+    board.append(container);
+    resultsEl.append(board);
+  } else {
+    showRatings(false);
+    resultsEl.append(container);
+  }
+
 }
 
 function generatedPlayerLabel(player) {
@@ -666,187 +807,6 @@ function generatedPlayerLabel(player) {
   return player.nickname && player.nickname !== player.originalName
     ? `${label} <small>(${escapeHtml(player.originalName)})</small>`
     : label;
-}
-
-function createPostGameForm(players, solution, teamAName, teamBName) {
-  const panel = document.createElement("section");
-  panel.className = "post-game-panel";
-  panel.setAttribute("data-admin-only", "");
-
-  const title = document.getElementById("title")?.value || "Untitled Game";
-  const today = new Date().toISOString().slice(0, 10);
-
-  panel.innerHTML = `
-    <h3>Save Completed Game</h3>
-
-    <div class="post-game-meta">
-      <label>
-        Game Date
-        <input id="completed-game-date" type="date" value="${today}">
-      </label>
-
-      <label>
-        Winning Team
-        <select id="completed-game-winner">
-          <option value="A">${escapeHtml(teamAName)}</option>
-          <option value="B">${escapeHtml(teamBName)}</option>
-        </select>
-      </label>
-
-      <div class="ban-input-group">
-      <label>Team A bans</label>
-      <div id="team-a-bans" class="ban-inputs">
-        <input data-ban-input data-champion-input type="text" placeholder="Ban 1">
-        <input data-ban-input data-champion-input type="text" placeholder="Ban 2">
-        <input data-ban-input data-champion-input type="text" placeholder="Ban 3">
-        <input data-ban-input data-champion-input type="text" placeholder="Ban 4">
-        <input data-ban-input data-champion-input type="text" placeholder="Ban 5">
-      </div>
-      </div>
-
-      <div class="ban-input-group">
-        <label>Team B bans</label>
-        <div id="team-b-bans" class="ban-inputs">
-          <input data-ban-input data-champion-input type="text" placeholder="Ban 1">
-          <input data-ban-input data-champion-input type="text" placeholder="Ban 2">
-          <input data-ban-input data-champion-input type="text" placeholder="Ban 3">
-          <input data-ban-input data-champion-input type="text" placeholder="Ban 4">
-          <input data-ban-input data-champion-input type="text" placeholder="Ban 5">
-        </div>
-      </div>
-
-      <label>
-        Notes
-        <textarea id="completed-game-notes" rows="3" placeholder="Optional notes"></textarea>
-      </label>
-    </div>
-
-    <div class="post-game-grid">
-      <div class="post-game-team">
-        <h4>${escapeHtml(teamAName)}</h4>
-        <div id="post-game-team-a"></div>
-      </div>
-
-      <div class="post-game-team">
-        <h4>${escapeHtml(teamBName)}</h4>
-        <div id="post-game-team-b"></div>
-      </div>
-    </div>
-
-    <div class="post-game-actions">
-      <button id="submit-completed-game-btn" type="button" class="selector">Submit Completed Game</button>
-      <span id="submit-game-status" class="submit-status"></span>
-    </div>
-  `;
-
-  const teamAContainer = panel.querySelector("#post-game-team-a");
-  const teamBContainer = panel.querySelector("#post-game-team-b");
-
-  for (const role of ROLE_KEYS) {
-    const aSolution = solution.find(entry => entry.team === "A" && entry.role === role);
-    const bSolution = solution.find(entry => entry.team === "B" && entry.role === role);
-
-    teamAContainer.appendChild(createPostGamePlayerRow(players, aSolution));
-    teamBContainer.appendChild(createPostGamePlayerRow(players, bSolution));
-  }
-  getChampionIndex()
-  .then(championIndex => {
-    attachChampionAutocomplete(panel, championIndex);
-  })
-  .catch(error => {
-    console.warn("Champion autocomplete unavailable:", error.message);
-  });
-
-  panel.querySelector("#submit-completed-game-btn").addEventListener("click", async () => {
-    if (!adminMode) {
-      alert("Only the admin login can save completed games.");
-      return;
-    }
-    const button = panel.querySelector("#submit-completed-game-btn");
-    const status = panel.querySelector("#submit-game-status");
-
-    try {
-      button.disabled = true;
-      status.textContent = "Submitting game...";
-
-      const winningTeam = panel.querySelector("#completed-game-winner").value;
-      const playedAt = panel.querySelector("#completed-game-date").value;
-      const notes = panel.querySelector("#completed-game-notes").value;
-
-      const championIndex = await getChampionIndex();
-
-      for (const input of panel.querySelectorAll("[data-field='champion']")) {
-        const canonical = canonicalizeChampionName(input.value, championIndex);
-
-        if (!canonical) {
-          input.focus();
-          throw new Error(`Invalid champion: ${input.value || "(empty)"}`);
-        }
-
-        input.value = canonical;
-      }
-
-      const submittedPlayers = [...panel.querySelectorAll(".post-game-row")].map(row => ({
-        dbPlayerId: row.dataset.dbPlayerId || null,
-        stableKey: row.dataset.stableKey || null,
-        name: row.dataset.playerName,
-        team: row.dataset.team,
-        role: row.dataset.role,
-        champion: row.querySelector("[data-field='champion']").value,
-        kills: row.querySelector("[data-field='kills']").value,
-        deaths: row.querySelector("[data-field='deaths']").value,
-        assists: row.querySelector("[data-field='assists']").value
-      }));
-
-      const bans = [
-        ...parseBanInputs(panel.querySelector("#team-a-bans"), "A", championIndex),
-        ...parseBanInputs(panel.querySelector("#team-b-bans"), "B", championIndex)
-      ];
-
-      validateChampionDraftRules(submittedPlayers, bans);
-
-      await saveCompletedGame({
-        title,
-        playedAt,
-        winningTeam,
-        notes,
-        players: submittedPlayers,
-        bans
-      });
-
-      status.textContent = "Game submitted.";
-      button.textContent = "Submitted";
-      await refreshStats();
-    } catch (error) {
-      console.error(error);
-      status.textContent = `Submit failed: ${error.message}`;
-      button.disabled = false;
-    }
-  });
-
-  return panel;
-}
-
-function createPostGamePlayerRow(players, solutionEntry) {
-  const player = players[solutionEntry.playerIndex];
-
-  const row = document.createElement("div");
-  row.className = "post-game-row";
-  row.dataset.playerName = player.originalName ?? player.name;
-  row.dataset.team = solutionEntry.team;
-  row.dataset.role = solutionEntry.role;
-  row.dataset.dbPlayerId = player.dbPlayerId ?? "";
-  row.dataset.stableKey = player.stableKey ?? "";
-  row.innerHTML = `
-    <strong>${solutionEntry.role}</strong>
-    <span>${generatedPlayerLabel(player)}</span>
-    <input data-field="champion" data-champion-input type="text" placeholder="Champion" required>
-    <input data-field="kills" type="number" min="0" placeholder="K">
-    <input data-field="deaths" type="number" min="0" placeholder="D">
-    <input data-field="assists" type="number" min="0" placeholder="A">
-  `;
-
-  return row;
 }
 
 function parseBanInputs(container, team, championIndex) {
@@ -1038,16 +998,14 @@ function updateManualPlayerSelectDisabledStates(container) {
   }
 }
 
-async function handleManualGameSubmit(event) {
-  event.preventDefault();
-
+async function handleManualGameSubmit(form) {
   if (!adminMode) {
     alert("Only the admin login can save completed games.");
     return;
   }
 
-  const form = event.currentTarget;
   const button = form.querySelector("[data-manual-submit]");
+  if (button.disabled || !form.reportValidity()) return;
   const status = form.querySelector("[data-manual-status]");
 
   try {
@@ -1221,8 +1179,8 @@ function renderManualGameForm() {
       </div>
 
       <div class="post-game-actions">
-        <button data-manual-submit type="submit" class="selector">
-          Submit Game
+        <button data-manual-submit type="button" class="selector">
+          Save Game
         </button>
         <span data-manual-status class="submit-status"></span>
       </div>
@@ -1253,9 +1211,12 @@ function renderManualGameForm() {
       console.warn("Champion autocomplete unavailable:", error.message);
     });
 
-  container
-    .querySelector("#manual-submit-game-form")
-    .addEventListener("submit", handleManualGameSubmit);
+  const form = container.querySelector("#manual-submit-game-form");
+  form.addEventListener("submit", event => event.preventDefault());
+  form.addEventListener("keydown", event => {
+    if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+  });
+  form.querySelector("[data-manual-submit]").addEventListener("click", () => handleManualGameSubmit(form));
 }
 
 // -------------------- Team Generation --------------------
@@ -1292,14 +1253,22 @@ form.addEventListener("submit", e => {
   
   const players = generatePlayersFromSliders();
 
-  // Get topN from dropdown
-  const topNSelect = document.getElementById("topNSelect");
-  const topN = parseInt(topNSelect.value, 10);
-
-  // Generate teams using selected randomness
-  const finalSolution = generateOptimalTeams(players, { topN });
-
-  displayTeams(players, finalSolution);
+  const mode = document.getElementById("topNSelect").value;
+  if (mode === "role-aware") {
+    if (!rolePreview.modelReady()) {
+      alert("Saved role settings are loading or unavailable. Try again shortly, reload the page or choose another mode.");
+      return;
+    }
+    const lineup = players.map(rolePreviewPlayer);
+    const generated = generateRoleAwareTeams(players, draw => rolePreview.rateAssignments(lineup, draw));
+    if (!generated) {
+      alert("Role-aware needs ten valid numberline ratings and access to registered player assessments.");
+      return;
+    }
+    displayTeams(players, generated.solution, generated.adjustedRatings);
+    return;
+  }
+  displayTeams(players, generateOptimalTeams(players, { topN: parseInt(mode, 10) }));
 });
 
 // -------------------- Preset Management --------------------
@@ -1465,8 +1434,15 @@ setupStatsTab({
   canUseAdminFeatures: () => adminMode
 });
 
+const ownerLock = setupOwnerLock(document.querySelector(".owner-dialog"), message => {
+  playersTab.ownerChanged(message);
+  rolePreview.ownerChanged(message);
+});
+const rolePreview = setupRoleRatingPreview(document.getElementById("role-rating-preview"), ownerLock);
 const playersTab = setupPlayersTab({
   isAdmin: () => adminMode,
+  owner: ownerLock,
+  onPlayerRegistered: loadDatabasePlayers,
   onNicknameSaved(id, nickname) {
     const player = getDatabasePlayerById(id);
     if (player) player.nickname = nickname;
@@ -1480,6 +1456,12 @@ const playersTab = setupPlayersTab({
       return;
     }
     playerActivity?.set(profile.id, profile.active);
+    if (roleAssessments) {
+      assessmentLoadRequest += 1;
+      roleAssessments.set(profile.id, new Map(profile.roles.map(({ role, proficiency }) => [role, proficiency])));
+    } else {
+      loadRoleAssessments();
+    }
     const player = databasePlayers.find(row => row.id === profile.id);
     if (player) player.default_rating = profile.rating;
     updatePlayerPicker();

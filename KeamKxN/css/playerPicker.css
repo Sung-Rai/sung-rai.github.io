@@ -1,16 +1,26 @@
+:root {
+  --picker-tile-surface: #c8d6e4;
+  --picker-tile-border: #97adbf;
+  --picker-selected: #d9ebe0;
+  --picker-check: #155a37;
+}
+
+:root[data-theme="dark"] {
+  --picker-tile-surface: #2a3444;
+  --picker-tile-border: #424f63;
+  --picker-selected: #254039;
+  --picker-check: #a3e3b8;
+}
+
 .player-picker {
   --picker-surface: var(--light-color-2);
   --picker-text: var(--dark-color-1);
   --picker-muted: var(--dark-color-4);
   --picker-border: var(--border-color-2);
-  --picker-tile-surface: #c8d6e4;
-  --picker-tile-border: #97adbf;
   --picker-tile-hover: #dce6ef;
   --picker-tile-hover-border: #687f9a;
-  --picker-selected: #d9ebe0;
   --picker-selected-hover: #e4f2e9;
   --picker-selected-border: #78a68b;
-  --picker-check: #155a37;
 
   width: min(100%, 1000px);
   margin: 0 auto;
@@ -18,14 +28,10 @@
 }
 
 [data-theme="dark"] .player-picker {
-  --picker-tile-surface: #2a3444;
-  --picker-tile-border: #424f63;
   --picker-tile-hover: #34435a;
   --picker-tile-hover-border: #758ab1;
-  --picker-selected: #254039;
   --picker-selected-hover: #2c4c42;
   --picker-selected-border: #527e69;
-  --picker-check: #a3e3b8;
 }
 
 .player-manager.full-bleed {
